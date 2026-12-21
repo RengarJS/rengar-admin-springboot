@@ -1,0 +1,40 @@
+package com.rengar.module.captcha.controller;
+
+import com.rengar.common.response.ApiResponse;
+import com.rengar.module.captcha.dto.CaptchaGenerateResponse;
+import com.rengar.module.captcha.dto.CaptchaVerifyRequest;
+import com.rengar.module.captcha.service.CaptchaService;
+import com.rengar.security.Public;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 验证码接口
+ */
+@Public
+@Tag(name = "验证码")
+@RestController
+@RequestMapping("/captcha")
+@RequiredArgsConstructor
+public class CaptchaController {
+
+    private final CaptchaService captchaService;
+
+    @Operation(summary = "生成验证码")
+    @PostMapping("/generate")
+    public ApiResponse<CaptchaGenerateResponse> generateCaptcha() {
+        return captchaService.generateCaptchaResponse();
+    }
+
+    @Operation(summary = "验证验证码")
+    @PostMapping("/verify")
+    public ApiResponse<Boolean> verifyCaptcha(@Valid @RequestBody CaptchaVerifyRequest request) {
+        return captchaService.verifyCaptcha(request.getCaptchaId(), request.getCaptchaCode());
+    }
+}
