@@ -1,5 +1,6 @@
 package com.rengar.module.user.service;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rengar.common.constant.StatusEnum;
@@ -19,7 +20,6 @@ import com.rengar.module.user.entity.User;
 import com.rengar.module.user.entity.UserRole;
 import com.rengar.module.user.mapper.UserMapper;
 import com.rengar.module.user.mapper.UserRoleMapper;
-import com.rengar.security.TokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +36,6 @@ public class UserService {
 
     private final UserMapper userMapper;
     private final UserRoleMapper userRoleMapper;
-    private final TokenService tokenService;
 
     @Transactional(rollbackFor = Exception.class)
     public ApiResponse<Boolean> create(UserAddRequest data) {
@@ -93,7 +92,7 @@ public class UserService {
         }
 
         if (shouldInvalidateTokens) {
-            tokenService.invalidateTokens(user.getId());
+            StpUtil.logout(user.getId());
         }
 
         return ResponseUtil.success(true);
@@ -108,7 +107,7 @@ public class UserService {
         user.setPassword(PasswordUtil.hash(data.getNewPassword()));
         userMapper.updateById(user);
 
-        tokenService.invalidateTokens(user.getId());
+        StpUtil.logout(user.getId());
         return ResponseUtil.success(true);
     }
 
@@ -119,7 +118,7 @@ public class UserService {
         }
 
         userMapper.deleteById(id);
-        tokenService.invalidateTokens(id);
+        StpUtil.logout(id);
         return ResponseUtil.success(true);
     }
 

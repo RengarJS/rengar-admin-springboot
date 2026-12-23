@@ -1,10 +1,10 @@
 package com.rengar.module.captcha.controller;
 
+import cn.dev33.satoken.annotation.SaIgnore;
 import com.rengar.common.response.ApiResponse;
 import com.rengar.module.captcha.dto.CaptchaGenerateResponse;
 import com.rengar.module.captcha.dto.CaptchaVerifyRequest;
 import com.rengar.module.captcha.service.CaptchaService;
-import com.rengar.security.Public;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 验证码接口
  */
-@Public
+@SaIgnore
 @Tag(name = "验证码")
 @RestController
 @RequestMapping("/captcha")

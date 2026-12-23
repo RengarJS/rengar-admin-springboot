@@ -1,5 +1,6 @@
 package com.rengar;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rengar.common.constant.AppConstants;
 import com.rengar.common.constant.StatusEnum;
@@ -16,7 +17,6 @@ import com.rengar.module.user.entity.User;
 import com.rengar.module.user.entity.UserRole;
 import com.rengar.module.user.mapper.UserMapper;
 import com.rengar.module.user.mapper.UserRoleMapper;
-import com.rengar.security.TokenService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,7 +31,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.*;
@@ -73,9 +72,6 @@ class ApiContractIntegrationTests {
 
     @Autowired
     private PermissionMapper permissionMapper;
-
-    @Autowired
-    private TokenService tokenService;
 
     @Test
     void openApiDocsContainsAll33Endpoints() throws Exception {
@@ -460,6 +456,21 @@ class ApiContractIntegrationTests {
             userMapper.insert(noRoleUser);
             tempNormalUserId = noRoleUser.getId();
 
+            // 如果 permissions 表中已配置 /user/list/page，无权限用户访问应返回 403
+            Permission userListPerm = permissionMapper.selectOne(
+                    new LambdaQueryWrapper<Permission>().eq(Permission::getPath, "/user/list/page").last("LIMIT 1")
+            );
+            if (userListPerm != null && userListPerm.getStatus() == StatusEnum.ENABLED) {
+                String noRoleToken = loginAndGetToken(normalUsername, "pass123456");
+                mockMvc.perform(post("/user/list/page")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + noRoleToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"current\":1,\"size\":10}"))
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.code").value("-1"))
+                        .andExpect(jsonPath("$.message").value("用户无权限访问该功能"));
+            }
+
             // 8. 管理员修改自己密码 + 登出后原 token 失效
             mockMvc.perform(post("/auth/password")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -526,19 +537,19 @@ class ApiContractIntegrationTests {
                     .andExpect(status().isOk());
             createdPermId = null;
         } finally {
-            // 清理测试产生的数据与 Redis 缓存
+            // 清理测试产生的数据与 Sa-Token Redis 会话
             if (createdUserId != null) {
-                tokenService.invalidateTokens(createdUserId);
+                StpUtil.logout(createdUserId);
                 userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, createdUserId));
                 userMapper.deleteById(createdUserId);
             }
             if (tempNormalUserId != null) {
-                tokenService.invalidateTokens(tempNormalUserId);
+                StpUtil.logout(tempNormalUserId);
                 userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, tempNormalUserId));
                 userMapper.deleteById(tempNormalUserId);
             }
             if (tempAdminUserId != null) {
-                tokenService.invalidateTokens(tempAdminUserId);
+                StpUtil.logout(tempAdminUserId);
                 userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, tempAdminUserId));
                 userMapper.deleteById(tempAdminUserId);
             }
@@ -558,13 +569,6 @@ class ApiContractIntegrationTests {
             }
             if (createdPermId != null) {
                 permissionMapper.deleteById(createdPermId);
-            }
-            // 清理残留的 user_role/role_menu 脏数据
-            if (createdRoleId == null) {
-                Set<String> permKeys = redisTemplate.keys(AppConstants.REDIS_USER_PERMISSION_PREFIX + "*");
-                if (permKeys != null && !permKeys.isEmpty()) {
-                    redisTemplate.delete(permKeys);
-                }
             }
         }
     }

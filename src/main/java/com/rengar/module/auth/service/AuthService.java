@@ -1,5 +1,7 @@
 package com.rengar.module.auth.service;
 
+import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rengar.common.constant.AppConstants;
 import com.rengar.common.constant.StatusEnum;
@@ -22,7 +24,6 @@ import com.rengar.module.user.entity.User;
 import com.rengar.module.user.entity.UserRole;
 import com.rengar.module.user.mapper.UserMapper;
 import com.rengar.module.user.mapper.UserRoleMapper;
-import com.rengar.security.TokenService;
 import com.rengar.security.UserInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +35,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
- * 授权认证业务服务（与 rengar-admin-fastapi app/services/auth.py 1:1 一致）
+ * 授权认证业务服务（基于 Sa-Token 1.46.0，与 rengar-admin-fastapi 1:1 接口契约一致）
  */
 @Slf4j
 @Service
@@ -47,7 +48,6 @@ public class AuthService {
     private final RoleMenuMapper roleMenuMapper;
     private final MenuMapper menuMapper;
     private final CaptchaService captchaService;
-    private final TokenService tokenService;
     private final StringRedisTemplate redisTemplate;
 
     public ApiResponse<AuthLoginResponse> login(AuthLoginRequest data) {
@@ -66,7 +66,11 @@ public class AuthService {
             throw BusinessException.badRequest("用户已被禁用，无法登录");
         }
 
-        String token = tokenService.createToken(user);
+        StpUtil.login(
+                user.getId(),
+                new SaLoginParameter().setExtra(AppConstants.EXTRA_USERNAME, user.getUsername())
+        );
+        String token = StpUtil.getTokenValue();
         return ResponseUtil.success(new AuthLoginResponse(token));
     }
 
@@ -133,7 +137,8 @@ public class AuthService {
     }
 
     public ApiResponse<Boolean> logout(UserInfo currentUser) {
-        tokenService.invalidateTokens(currentUser.id());
+        // 使用户所有端令牌全部失效（与 FastAPI invalidate_tokens 行为一致）
+        StpUtil.logout(currentUser.id());
         return ResponseUtil.success(true);
     }
 
@@ -150,7 +155,8 @@ public class AuthService {
         user.setPassword(PasswordUtil.hash(data.getNewPassword()));
         userMapper.updateById(user);
 
-        tokenService.invalidateTokens(user.getId());
+        // 密码变更后强制注销所有已签发令牌
+        StpUtil.logout(user.getId());
 
         try {
             redisTemplate.delete(AppConstants.REDIS_USER_DETAIL_PREFIX + user.getId());

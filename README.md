@@ -8,7 +8,7 @@
 - **框架**: Spring Boot 4.2.1 (Web MVC / Validation / Data Redis)
 - **持久层**: MyBatis-Plus 3.5.19 + MySQL 8
 - **缓存**: Redis (StringRedisTemplate / Lettuce)
-- **鉴权**: Auth0 java-jwt + Spring Security Crypto (BCrypt `$2b$`)
+- **鉴权**: Sa-Token 1.46.0（Spring Boot 4 Starter + Redis Template + JWT Simple 模式）+ Spring Security Crypto (BCrypt `$2b$`)
 - **文档**: Springdoc OpenAPI 3 (Swagger UI `/docs`)
 
 ## 目录结构
@@ -23,9 +23,9 @@ src/main/java/com/rengar/
 │   ├── exception/       # BusinessException、GlobalExceptionHandler
 │   ├── response/        # ApiResponse、ResponseUtil
 │   └── util/            # CaptchaImageUtil、PageUtil、PasswordUtil
-├── config/              # CORS、JWT、MyBatis-Plus、OpenAPI、Redis 检查、WebMvc 配置
+├── config/              # CORS、JWT、MyBatis-Plus、OpenAPI、Redis 检查、Sa-Token 配置
 ├── init/                # sync_user 与 sync_permission 初始化任务
-├── security/            # JWT TokenService、RBAC AuthInterceptor、@Public / @SkipPermission / @CurrentUser
+├── security/            # Sa-Token StpInterfaceImpl、@CurrentUser 与参数解析器
 └── module/
     ├── auth/            # 登录、详情、登出、修改密码
     ├── captcha/         # 图形验证码生成与校验
