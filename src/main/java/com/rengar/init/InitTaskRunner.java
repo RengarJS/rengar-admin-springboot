@@ -14,8 +14,8 @@ import org.springframework.util.StringUtils;
  * 命令行初始化任务入口
  * <p>
  * 用法：
+ * - 同步初始化数据：./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_data"
  * - 同步管理员账号：./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_user"
- * - 同步接口权限：./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_permission"
  */
 @Slf4j
 @Component
@@ -26,7 +26,7 @@ public class InitTaskRunner implements ApplicationRunner {
     private String initTask;
 
     private final UserSyncService userSyncService;
-    private final PermissionSyncService permissionSyncService;
+    private final DataSyncService dataSyncService;
     private final ConfigurableApplicationContext applicationContext;
 
     @Override
@@ -39,9 +39,9 @@ public class InitTaskRunner implements ApplicationRunner {
         try {
             switch (initTask.trim().toLowerCase()) {
                 case "sync_user" -> userSyncService.syncAdminUser();
-                case "sync_permission" -> permissionSyncService.syncPermissions();
+                case "sync_data" -> dataSyncService.syncData();
                 default -> {
-                    log.error("未知的初始化任务: {}，支持 sync_user / sync_permission", initTask);
+                    log.error("未知的初始化任务: {}，支持 sync_user / sync_data", initTask);
                     exitCode = 1;
                 }
             }

@@ -24,7 +24,7 @@ src/main/java/com/rengar/
 │   ├── response/        # ApiResponse、ResponseUtil
 │   └── util/            # CaptchaImageUtil、PageUtil、PasswordUtil
 ├── config/              # CORS、JWT、MyBatis-Plus、OpenAPI、Redis 检查、Sa-Token 配置
-├── init/                # sync_user 与 sync_permission 初始化任务
+├── init/                # sync_data 与 sync_user 初始化任务
 ├── security/            # Sa-Token StpInterfaceImpl、@CurrentUser 与参数解析器
 └── module/
     ├── auth/            # 登录、详情、登出、修改密码
@@ -45,25 +45,23 @@ src/main/java/com/rengar/
 cp env/.env.example env/.env.dev
 ```
 
-### 2. 初始化数据库表结构
+### 2. 初始化数据库与基础数据
 
-如果使用空库，可执行建表脚本 [schema.sql](src/main/resources/db/schema.sql)：
+推荐在空库中运行 `sync_data` 任务，自动执行 [rengar_admin.sql](src/main/resources/db/rengar_admin.sql) 完成建表及菜单、权限、角色、默认管理员等初始数据同步（注意：该 SQL 会重建同名表，请在空库或确认可覆盖数据时执行）：
 
 ```bash
-mysql -u root -p rengar_admin < src/main/resources/db/schema.sql
+# 执行 db/rengar_admin.sql 同步数据库表结构与初始数据
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_data"
 ```
 
-### 3. 初始化默认管理员与接口权限
+如果已有表结构、仅需单独初始化默认管理员账号，可运行 `sync_user`：
 
 ```bash
 # 创建默认管理员角色与账号（admin / admin2025）
 ./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_user"
-
-# 同步所有业务接口路由到 permissions 表
-./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_permission"
 ```
 
-### 4. 启动服务
+### 3. 启动服务
 
 ```bash
 # 默认加载 dev 环境（env/.env.dev），监听 8000 端口
