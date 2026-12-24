@@ -55,13 +55,26 @@ class EnumAndUtilTests {
     }
 
     @Test
-    void captchaImageGenerates160x60Png() throws Exception {
-        String dataUrl = CaptchaImageUtil.generateBase64Png("AB12");
-        assertTrue(dataUrl.startsWith("data:image/png;base64,"));
-        byte[] bytes = Base64.getDecoder().decode(dataUrl.substring("data:image/png;base64,".length()));
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
-        assertNotNull(image);
-        assertEquals(160, image.getWidth());
-        assertEquals(60, image.getHeight());
+    void sliderCaptchaGeneratesValidBackgroundAndPuzzlePng() throws Exception {
+        CaptchaImageUtil.SliderPuzzleResult result = CaptchaImageUtil.generateSliderPuzzle();
+        assertTrue(result.backgroundImage().startsWith("data:image/png;base64,"));
+        assertTrue(result.puzzleImage().startsWith("data:image/png;base64,"));
+        assertEquals(CaptchaImageUtil.SLIDER_WIDTH, result.width());
+        assertEquals(CaptchaImageUtil.SLIDER_HEIGHT, result.height());
+        assertEquals(CaptchaImageUtil.PUZZLE_SIZE, result.puzzleSize());
+        assertTrue(result.x() >= CaptchaImageUtil.SLIDER_MIN_X && result.x() <= CaptchaImageUtil.SLIDER_MAX_X);
+        assertTrue(result.y() >= CaptchaImageUtil.SLIDER_MIN_Y && result.y() <= CaptchaImageUtil.SLIDER_MAX_Y);
+
+        byte[] bgBytes = Base64.getDecoder().decode(result.backgroundImage().substring("data:image/png;base64,".length()));
+        BufferedImage bgImage = ImageIO.read(new ByteArrayInputStream(bgBytes));
+        assertNotNull(bgImage);
+        assertEquals(CaptchaImageUtil.SLIDER_WIDTH, bgImage.getWidth());
+        assertEquals(CaptchaImageUtil.SLIDER_HEIGHT, bgImage.getHeight());
+
+        byte[] puzzleBytes = Base64.getDecoder().decode(result.puzzleImage().substring("data:image/png;base64,".length()));
+        BufferedImage puzzleImage = ImageIO.read(new ByteArrayInputStream(puzzleBytes));
+        assertNotNull(puzzleImage);
+        assertEquals(CaptchaImageUtil.PUZZLE_SIZE, puzzleImage.getWidth());
+        assertEquals(CaptchaImageUtil.PUZZLE_SIZE, puzzleImage.getHeight());
     }
 }

@@ -52,9 +52,9 @@ public class AuthService {
 
     public ApiResponse<AuthLoginResponse> login(AuthLoginRequest data) {
         try {
-            captchaService.verifyCaptcha(data.getCaptchaId(), data.getCaptchaCode());
+            captchaService.consumeCaptchaToken(data.getCaptchaToken());
         } catch (BusinessException ex) {
-            throw BusinessException.badRequest("验证码错误");
+            throw BusinessException.badRequest("验证码已失效，请重新验证");
         }
 
         User user = verifyUser(data.getUsername(), data.getPassword());

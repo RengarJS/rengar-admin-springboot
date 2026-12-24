@@ -108,7 +108,7 @@ class ApiContractIntegrationTests {
         // 参数验证失败返回 HTTP 400 + {"code":"-1","message":"请求参数验证失败","data":null}
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"ab\",\"password\":\"123\",\"captchaId\":\"x\",\"captchaCode\":\"y\"}"))
+                        .content("{\"username\":\"ab\",\"password\":\"123\",\"captchaToken\":\"x\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("-1"))
                 .andExpect(jsonPath("$.message").value("请求参数验证失败"))
@@ -155,33 +155,44 @@ class ApiContractIntegrationTests {
             adminUr.setRoleId(tempAdminRoleId);
             userRoleMapper.insert(adminUr);
 
-            // 1. 生成验证码 & 校验一次性消费
+            // 1. 生成滑块拼图验证码 & 校验一次性消费
             MvcResult captchaRes = mockMvc.perform(post("/captcha/generate"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("000000"))
                     .andExpect(jsonPath("$.data.captchaId").isNotEmpty())
-                    .andExpect(jsonPath("$.data.image", startsWith("data:image/png;base64,")))
+                    .andExpect(jsonPath("$.data.backgroundImage", startsWith("data:image/png;base64,")))
+                    .andExpect(jsonPath("$.data.puzzleImage", startsWith("data:image/png;base64,")))
+                    .andExpect(jsonPath("$.data.width").value(320))
+                    .andExpect(jsonPath("$.data.height").value(160))
+                    .andExpect(jsonPath("$.data.puzzleSize").value(56))
                     .andReturn();
             String captchaId1 = objectMapper.readTree(captchaRes.getResponse().getContentAsString())
                     .path("data").path("captchaId").asString();
-            String captchaCode1 = redisTemplate.opsForValue().get(AppConstants.REDIS_CAPTCHA_PREFIX + captchaId1);
-            assertNotNull(captchaCode1);
+            String storedJson1 = redisTemplate.opsForValue().get(AppConstants.REDIS_CAPTCHA_PREFIX + captchaId1);
+            assertNotNull(storedJson1);
+            int targetX1 = objectMapper.readTree(storedJson1).path("x").asInt();
 
-            mockMvc.perform(post("/captcha/verify")
+            MvcResult verifyRes1 = mockMvc.perform(post("/captcha/verify")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
                                     "captchaId", captchaId1,
-                                    "captchaCode", captchaCode1.toUpperCase()
+                                    "x", targetX1 + 3,
+                                    "duration", 620
                             ))))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").value(true));
+                    .andExpect(jsonPath("$.data.captchaToken").isNotEmpty())
+                    .andReturn();
+            String verifiedToken1 = objectMapper.readTree(verifyRes1.getResponse().getContentAsString())
+                    .path("data").path("captchaToken").asString();
+            assertNotNull(redisTemplate.opsForValue().get(AppConstants.REDIS_CAPTCHA_TOKEN_PREFIX + verifiedToken1));
+            redisTemplate.delete(AppConstants.REDIS_CAPTCHA_TOKEN_PREFIX + verifiedToken1);
 
             // 二次校验同一验证码应失败
             mockMvc.perform(post("/captcha/verify")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
                                     "captchaId", captchaId1,
-                                    "captchaCode", captchaCode1
+                                    "x", targetX1
                             ))))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value("验证码已过期或不存在"));
@@ -579,16 +590,29 @@ class ApiContractIntegrationTests {
                 .andReturn();
         String captchaId = objectMapper.readTree(captchaRes.getResponse().getContentAsString())
                 .path("data").path("captchaId").asString();
-        String captchaCode = redisTemplate.opsForValue().get(AppConstants.REDIS_CAPTCHA_PREFIX + captchaId);
-        assertNotNull(captchaCode);
+        String storedJson = redisTemplate.opsForValue().get(AppConstants.REDIS_CAPTCHA_PREFIX + captchaId);
+        assertNotNull(storedJson);
+        int targetX = objectMapper.readTree(storedJson).path("x").asInt();
+
+        MvcResult verifyRes = mockMvc.perform(post("/captcha/verify")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "captchaId", captchaId,
+                                "x", targetX,
+                                "duration", 500
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.captchaToken").isNotEmpty())
+                .andReturn();
+        String captchaToken = objectMapper.readTree(verifyRes.getResponse().getContentAsString())
+                .path("data").path("captchaToken").asString();
 
         MvcResult loginRes = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "username", username,
                                 "password", password,
-                                "captchaId", captchaId,
-                                "captchaCode", captchaCode
+                                "captchaToken", captchaToken
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("000000"))

@@ -2,6 +2,7 @@ package com.rengar.module.auth.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -22,13 +23,8 @@ public class AuthLoginRequest {
     @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED)
     private String password;
 
-    @NotNull(message = "验证码ID不能为空")
-    @JsonAlias("captcha_id")
-    @Schema(description = "验证码ID", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String captchaId;
-
-    @NotNull(message = "验证码不能为空")
-    @JsonAlias("captcha_code")
-    @Schema(description = "验证码", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String captchaCode;
+    @NotBlank(message = "验证码凭证不能为空")
+    @JsonAlias("captcha_token")
+    @Schema(description = "滑块校验一次性凭证", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String captchaToken;
 }
