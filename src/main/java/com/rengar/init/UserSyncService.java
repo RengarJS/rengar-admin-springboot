@@ -57,7 +57,7 @@ public class UserSyncService {
             log.info("创建管理员用户...");
             adminUser = new User();
             adminUser.setUsername("admin");
-            adminUser.setPassword(PasswordUtil.hash("admin2025"));
+            adminUser.setPassword(PasswordUtil.hash("admin@2027"));
             adminUser.setStatus(StatusEnum.ENABLED);
             userMapper.insert(adminUser);
             log.info("管理员用户创建成功，ID: {}", adminUser.getId());
@@ -82,6 +82,6 @@ public class UserSyncService {
             log.info("用户已关联到管理员角色");
         }
 
-        log.info("初始化完成！管理员账号: admin，默认密码: admin2025");
+        log.info("初始化完成！管理员账号: admin，默认密码: admin@2027");
     }
 }

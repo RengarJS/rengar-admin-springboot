@@ -48,9 +48,9 @@ class EnumAndUtilTests {
 
     @Test
     void passwordHashAndVerify() {
-        String hashed = PasswordUtil.hash("admin2025");
+        String hashed = PasswordUtil.hash("admin@2027");
         assertTrue(hashed.startsWith("$2b$"));
-        assertTrue(PasswordUtil.verify("admin2025", hashed));
+        assertTrue(PasswordUtil.verify("admin@2027", hashed));
         assertFalse(PasswordUtil.verify("wrongpass", hashed));
     }
 

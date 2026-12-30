@@ -60,7 +60,7 @@ cp env/.env.example env/.env.dev
 如果已有表结构、仅需单独初始化默认管理员账号，可运行 `sync_user`：
 
 ```bash
-# 创建默认管理员角色与账号（admin / admin2025）
+# 创建默认管理员角色与账号（admin / admin@2027）
 ./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_user"
 ```
 

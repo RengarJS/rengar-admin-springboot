@@ -161,7 +161,7 @@ class ApiContractIntegrationTests {
 
             User adminUser = new User();
             adminUser.setUsername(adminUsername);
-            adminUser.setPassword(PasswordUtil.hash("admin2025"));
+            adminUser.setPassword(PasswordUtil.hash("admin@2027"));
             adminUser.setStatus(StatusEnum.ENABLED);
             userMapper.insert(adminUser);
             tempAdminUserId = adminUser.getId();
@@ -209,7 +209,7 @@ class ApiContractIntegrationTests {
                     .andExpect(jsonPath("$.message").value("验证码已过期或不存在"));
 
             // 2. 管理员登录 & /auth/detail
-            String token = loginAndGetToken(adminUsername, "admin2025");
+            String token = loginAndGetToken(adminUsername, "admin@2027");
 
             mockMvc.perform(post("/auth/detail")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -475,7 +475,7 @@ class ApiContractIntegrationTests {
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
-                                    "oldPassword", "admin2025",
+                                    "oldPassword", "admin@2027",
                                     "newPassword", "admin2026"
                             ))))
                     .andExpect(status().isOk())
