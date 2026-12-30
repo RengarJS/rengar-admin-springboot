@@ -4,6 +4,8 @@ import com.rengar.common.dto.BasePageResponse;
 import com.rengar.common.dto.BasePrimaryKeyRequest;
 import com.rengar.common.response.ApiResponse;
 import com.rengar.module.role.dto.RoleAddRequest;
+import com.rengar.module.role.dto.RoleApiItem;
+import com.rengar.module.role.dto.RoleConfigApiRequest;
 import com.rengar.module.role.dto.RoleConfigMenuRequest;
 import com.rengar.module.role.dto.RoleDetailResponse;
 import com.rengar.module.role.dto.RoleEditRequest;
@@ -59,6 +61,18 @@ public class RoleController {
     @PostMapping("/config/detail")
     public ApiResponse<List<Integer>> getRoleConfigDetail(@Valid @RequestBody BasePrimaryKeyRequest request) {
         return roleService.configDetail(request.getId());
+    }
+
+    @Operation(summary = "角色配置接口")
+    @PostMapping("/api/config")
+    public ApiResponse<Boolean> configRoleApis(@Valid @RequestBody RoleConfigApiRequest request) {
+        return roleService.configApis(request);
+    }
+
+    @Operation(summary = "获取角色接口配置详情")
+    @PostMapping("/api/config/detail")
+    public ApiResponse<List<RoleApiItem>> getRoleApiConfigDetail(@Valid @RequestBody BasePrimaryKeyRequest request) {
+        return roleService.configApisDetail(request.getId());
     }
 
     @Operation(summary = "角色详情")

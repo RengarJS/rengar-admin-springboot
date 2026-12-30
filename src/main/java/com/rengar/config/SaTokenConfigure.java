@@ -11,8 +11,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rengar.common.constant.AppConstants;
 import com.rengar.common.constant.StatusEnum;
 import com.rengar.common.exception.BusinessException;
-import com.rengar.module.permission.entity.Permission;
-import com.rengar.module.permission.mapper.PermissionMapper;
+import com.rengar.module.api.entity.Api;
+import com.rengar.module.api.mapper.ApiMapper;
 import com.rengar.module.user.entity.User;
 import com.rengar.module.user.mapper.UserMapper;
 import com.rengar.security.CurrentUserArgumentResolver;
@@ -31,9 +31,10 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Sa-Token 1.46.0 核心配置（JWT Simple 模式 + Redis 会话持久化 + 动态 RBAC 路由鉴权）
+ * Sa-Token 1.46.0 核心配置（JWT Simple 模式 + Redis 会话持久化 + 基于 method + path 的默认拒绝 RBAC 鉴权）
  */
 @Configuration
 @RequiredArgsConstructor
@@ -42,7 +43,7 @@ public class SaTokenConfigure implements WebMvcConfigurer {
     private final SaTokenConfig saTokenConfig;
     private final JwtProperties jwtProperties;
     private final UserMapper userMapper;
-    private final PermissionMapper permissionMapper;
+    private final ApiMapper apiMapper;
     private final CurrentUserArgumentResolver currentUserArgumentResolver;
 
     /**
@@ -86,10 +87,10 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                         throw BusinessException.unauthorized("无效的认证凭证");
                     }
 
-                    // 3. 除 /auth/** 与 /captcha/** 外，其余业务路由均校验 RBAC 接口权限
+                    // 3. 除 /auth/** 与 /captcha/** 外，其余业务路由均校验接口访问权（未入 apis 表默认拒绝 403）
                     SaRouter.match("/**")
                             .notMatch("/auth/**", "/captcha/**")
-                            .check(r -> checkRoutePermission());
+                            .check(r -> checkRouteApi());
                 }))
                 .addPathPatterns("/**")
                 .excludePathPatterns(
@@ -108,37 +109,39 @@ public class SaTokenConfigure implements WebMvcConfigurer {
         resolvers.add(currentUserArgumentResolver);
     }
 
-    private void checkRoutePermission() {
+    private void checkRouteApi() {
         ServletRequestAttributes attributes =
                 (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attributes == null) {
-            return;
+            throw BusinessException.forbidden("接口未纳入接口管理，拒绝访问");
         }
         HttpServletRequest request = attributes.getRequest();
-        String permissionPath = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-        if (!StringUtils.hasText(permissionPath)) {
-            return;
+        String apiPath = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        if (!StringUtils.hasText(apiPath)) {
+            throw BusinessException.forbidden("接口未纳入接口管理，拒绝访问");
         }
+        String apiMethod = request.getMethod().toUpperCase(Locale.ROOT);
 
-        // 超级管理员拥有所有权限，直接放行
+        // 超级管理员拥有所有接口访问权，直接放行
         if (StpUtil.hasRole(AppConstants.ADMIN_ROLE_CODE)) {
             return;
         }
 
-        // 仅当 permissions 表中存在该路径定义时校验权限（与 FastAPI 保持 1:1 一致）
-        Permission permission = permissionMapper.selectOne(
-                new LambdaQueryWrapper<Permission>()
-                        .eq(Permission::getPath, permissionPath)
+        // 按 (method, path) 查找接口定义：未入表默认拒绝（403）
+        Api apiRecord = apiMapper.selectOne(
+                new LambdaQueryWrapper<Api>()
+                        .eq(Api::getMethod, apiMethod)
+                        .eq(Api::getPath, apiPath)
                         .last("LIMIT 1")
         );
-        if (permission == null) {
-            return;
+        if (apiRecord == null) {
+            throw BusinessException.forbidden("接口未纳入接口管理，拒绝访问");
         }
-        if (permission.getStatus() == StatusEnum.DISABLED) {
-            throw BusinessException.forbidden("该功能已被禁用");
+        if (apiRecord.getStatus() == StatusEnum.DISABLED) {
+            throw BusinessException.forbidden("该接口已被禁用");
         }
 
-        // 通过 Sa-Token StpInterfaceImpl 校验当前用户是否具备该接口路径权限
-        StpUtil.checkPermission(permissionPath);
+        // 通过 Sa-Token StpInterfaceImpl 校验当前用户是否具备该 (method:path) 接口访问权
+        StpUtil.checkPermission(apiMethod + ":" + apiPath);
     }
 }

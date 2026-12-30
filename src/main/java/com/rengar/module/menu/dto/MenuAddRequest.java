@@ -35,8 +35,4 @@ public class MenuAddRequest {
     @JsonAlias("parent_id")
     @Schema(description = "父级菜单ID, 0表示根菜单", requiredMode = Schema.RequiredMode.REQUIRED)
     private Integer parentId;
-
-    @JsonAlias("permission_id")
-    @Schema(description = "权限ID")
-    private Integer permissionId;
 }

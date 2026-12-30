@@ -15,6 +15,7 @@ import org.springframework.util.StringUtils;
  * <p>
  * 用法：
  * - 同步初始化数据：./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_data"
+ * - 增量同步接口：./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_api"
  * - 同步管理员账号：./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_user"
  */
 @Slf4j
@@ -27,6 +28,7 @@ public class InitTaskRunner implements ApplicationRunner {
 
     private final UserSyncService userSyncService;
     private final DataSyncService dataSyncService;
+    private final ApiSyncService apiSyncService;
     private final ConfigurableApplicationContext applicationContext;
 
     @Override
@@ -40,8 +42,9 @@ public class InitTaskRunner implements ApplicationRunner {
             switch (initTask.trim().toLowerCase()) {
                 case "sync_user" -> userSyncService.syncAdminUser();
                 case "sync_data" -> dataSyncService.syncData();
+                case "sync_api" -> apiSyncService.syncApis();
                 default -> {
-                    log.error("未知的初始化任务: {}，支持 sync_user / sync_data", initTask);
+                    log.error("未知的初始化任务: {}，支持 sync_user / sync_data / sync_api", initTask);
                     exitCode = 1;
                 }
             }

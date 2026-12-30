@@ -24,14 +24,14 @@ src/main/java/com/rengar/
 │   ├── response/        # ApiResponse、ResponseUtil
 │   └── util/            # CaptchaImageUtil、PageUtil、PasswordUtil
 ├── config/              # CORS、JWT、MyBatis-Plus、OpenAPI、Redis 检查、Sa-Token 配置
-├── init/                # sync_data 与 sync_user 初始化任务
+├── init/                # sync_data、sync_api 与 sync_user 初始化任务
 ├── security/            # Sa-Token StpInterfaceImpl、@CurrentUser 与参数解析器
 └── module/
     ├── auth/            # 登录、详情、登出、修改密码
     ├── captcha/         # 图形验证码生成与校验
     ├── menu/            # 菜单树、按钮列表、菜单增删改查
-    ├── permission/      # 权限分页、启用列表、增删改查
-    ├── role/            # 角色分页、启用列表、菜单配置、增删改查
+    ├── api/             # 接口分页、启用列表、增删改查
+    ├── role/            # 角色分页、启用列表、菜单配置、接口配置、增删改查
     └── user/            # 用户分页、详情、密码重置、增删改查
 ```
 
@@ -52,6 +52,9 @@ cp env/.env.example env/.env.dev
 ```bash
 # 执行 db/rengar_admin.sql 同步数据库表结构与初始数据
 ./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_data"
+
+# 增量同步受控接口到 apis 表（按 method + path 幂等更新，保留既有 ID 与启停状态）
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_api"
 ```
 
 如果已有表结构、仅需单独初始化默认管理员账号，可运行 `sync_user`：

@@ -24,7 +24,6 @@ public class MenuButtonListResponse {
     private MenuTypeEnum type;
     private Integer parentId;
     private String code;
-    private Integer permissionId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -37,7 +36,6 @@ public class MenuButtonListResponse {
                 menu.getType(),
                 menu.getParentId(),
                 menu.getCode(),
-                menu.getPermissionId(),
                 menu.getCreatedAt(),
                 menu.getUpdatedAt()
         );

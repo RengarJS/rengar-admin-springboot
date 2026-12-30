@@ -23,7 +23,6 @@ public class MenuDetailResponse {
     private StatusEnum status;
     private MenuTypeEnum type;
     private Integer parentId;
-    private Integer permissionId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -35,7 +34,6 @@ public class MenuDetailResponse {
                 menu.getStatus(),
                 menu.getType(),
                 menu.getParentId(),
-                menu.getPermissionId(),
                 menu.getCreatedAt(),
                 menu.getUpdatedAt()
         );

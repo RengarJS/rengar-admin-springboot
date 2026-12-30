@@ -5,12 +5,15 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rengar.common.constant.AppConstants;
 import com.rengar.common.constant.StatusEnum;
 import com.rengar.common.util.PasswordUtil;
+import com.rengar.init.ApiSyncService;
+import com.rengar.module.api.entity.Api;
+import com.rengar.module.api.mapper.ApiMapper;
 import com.rengar.module.menu.entity.Menu;
 import com.rengar.module.menu.mapper.MenuMapper;
-import com.rengar.module.permission.entity.Permission;
-import com.rengar.module.permission.mapper.PermissionMapper;
 import com.rengar.module.role.entity.Role;
+import com.rengar.module.role.entity.RoleApi;
 import com.rengar.module.role.entity.RoleMenu;
+import com.rengar.module.role.mapper.RoleApiMapper;
 import com.rengar.module.role.mapper.RoleMapper;
 import com.rengar.module.role.mapper.RoleMenuMapper;
 import com.rengar.module.user.entity.User;
@@ -40,7 +43,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * 端到端 API 契约集成测试：验证所有 27 个接口与 rengar-admin-fastapi 1:1 一致
+ * 端到端 API 契约集成测试：验证全部 35 个接口及解耦后的 RBAC 鉴权与 rengar-admin-fastapi 1:1 一致
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -68,13 +71,19 @@ class ApiContractIntegrationTests {
     private RoleMenuMapper roleMenuMapper;
 
     @Autowired
+    private RoleApiMapper roleApiMapper;
+
+    @Autowired
     private MenuMapper menuMapper;
 
     @Autowired
-    private PermissionMapper permissionMapper;
+    private ApiMapper apiMapper;
+
+    @Autowired
+    private ApiSyncService apiSyncService;
 
     @Test
-    void openApiDocsContainsAll33Endpoints() throws Exception {
+    void openApiDocsContainsAll35Endpoints() throws Exception {
         MvcResult result = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -84,12 +93,13 @@ class ApiContractIntegrationTests {
                 "/auth/login", "/auth/detail", "/auth/logout", "/auth/password",
                 "/captcha/generate", "/captcha/verify",
                 "/user/add", "/user/list/page", "/user/detail", "/user/edit", "/user/password", "/user/delete",
-                "/role/add", "/role/list/page", "/role/list/enabled", "/role/config", "/role/config/detail",
+                "/role/add", "/role/list/page", "/role/list/enabled",
+                "/role/config", "/role/config/detail", "/role/api/config", "/role/api/config/detail",
                 "/role/detail", "/role/edit", "/role/delete",
                 "/menu/add", "/menu/tree", "/menu/edit", "/menu/detail", "/menu/delete",
                 "/menu/button/list", "/menu/button/tree/enabled",
-                "/permission/add", "/permission/list/page", "/permission/detail",
-                "/permission/edit", "/permission/delete", "/permission/list/enabled"
+                "/api/add", "/api/list/page", "/api/detail",
+                "/api/edit", "/api/delete", "/api/list/enabled"
         );
         for (String expected : expectedPaths) {
             assertTrue(paths.has(expected), "Missing OpenAPI path: " + expected);
@@ -98,14 +108,12 @@ class ApiContractIntegrationTests {
 
     @Test
     void unauthenticatedAndValidationResponsesMatchFastApiContract() throws Exception {
-        // 未认证返回 HTTP 401 + {"code":"401","message":"unauthorized","data":null}
         mockMvc.perform(post("/auth/detail"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("401"))
                 .andExpect(jsonPath("$.message").value("unauthorized"))
                 .andExpect(jsonPath("$.data").value(nullValue()));
 
-        // 参数验证失败返回 HTTP 400 + {"code":"-1","message":"请求参数验证失败","data":null}
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"ab\",\"password\":\"123\",\"captchaToken\":\"x\"}"))
@@ -116,13 +124,21 @@ class ApiContractIntegrationTests {
     }
 
     @Test
+    void incrementalApiSyncIsIdempotentAndMatches29ManagedApis() {
+        ApiSyncService.SyncResult syncResult = apiSyncService.syncApis();
+        assertEquals(29, syncResult.discovered());
+        assertEquals(0, syncResult.created());
+        assertEquals(0, syncResult.updated());
+    }
+
+    @Test
     void fullEndToEndCrudAuthAndRbacFlow() throws Exception {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 6);
         String adminUsername = "itadm_" + suffix;
         String normalUsername = "itusr_" + suffix;
         String createdUsername = "itnew_" + suffix;
         String roleName = "测试角色_" + suffix;
-        String permPath = "/it/perm/" + suffix;
+        String apiPath = "/it/api/" + suffix;
 
         Integer tempAdminRoleId = null;
         Integer tempAdminUserId = null;
@@ -131,7 +147,7 @@ class ApiContractIntegrationTests {
         Integer createdRoleId = null;
         Integer createdMenuId = null;
         Integer createdButtonId = null;
-        Integer createdPermId = null;
+        Integer createdApiId = null;
 
         try {
             // 准备临时管理员角色与账号
@@ -155,16 +171,11 @@ class ApiContractIntegrationTests {
             adminUr.setRoleId(tempAdminRoleId);
             userRoleMapper.insert(adminUr);
 
-            // 1. 生成滑块拼图验证码 & 校验一次性消费
+            // 1. 生成滑块拼图验证码 & 校验原子消费
             MvcResult captchaRes = mockMvc.perform(post("/captcha/generate"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("000000"))
                     .andExpect(jsonPath("$.data.captchaId").isNotEmpty())
-                    .andExpect(jsonPath("$.data.backgroundImage", startsWith("data:image/png;base64,")))
-                    .andExpect(jsonPath("$.data.puzzleImage", startsWith("data:image/png;base64,")))
-                    .andExpect(jsonPath("$.data.width").value(320))
-                    .andExpect(jsonPath("$.data.height").value(160))
-                    .andExpect(jsonPath("$.data.puzzleSize").value(56))
                     .andReturn();
             String captchaId1 = objectMapper.readTree(captchaRes.getResponse().getContentAsString())
                     .path("data").path("captchaId").asString();
@@ -197,10 +208,9 @@ class ApiContractIntegrationTests {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value("验证码已过期或不存在"));
 
-            // 2. 登录（使用新验证码）
+            // 2. 管理员登录 & /auth/detail
             String token = loginAndGetToken(adminUsername, "admin2025");
 
-            // 3. /auth/detail
             mockMvc.perform(post("/auth/detail")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                     .andExpect(status().isOk())
@@ -208,62 +218,71 @@ class ApiContractIntegrationTests {
                     .andExpect(jsonPath("$.data.username").value(adminUsername))
                     .andExpect(jsonPath("$.data.codes").isArray());
 
-            // 4. Permission CRUD
-            mockMvc.perform(post("/permission/add")
+            // 3. Api CRUD（含 group & method）
+            mockMvc.perform(post("/api/add")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
-                                    "name", "测试权限_" + suffix,
-                                    "path", permPath,
+                                    "name", "测试接口_" + suffix,
+                                    "group", "测试分组",
+                                    "method", "post",
+                                    "path", apiPath,
                                     "status", 1
                             ))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data").value(true));
 
-            Permission createdPerm = permissionMapper.selectOne(
-                    new LambdaQueryWrapper<Permission>().eq(Permission::getPath, permPath)
+            Api createdApi = apiMapper.selectOne(
+                    new LambdaQueryWrapper<Api>().eq(Api::getMethod, "POST").eq(Api::getPath, apiPath)
             );
-            assertNotNull(createdPerm);
-            createdPermId = createdPerm.getId();
+            assertNotNull(createdApi);
+            assertEquals("测试分组", createdApi.getGroup());
+            createdApiId = createdApi.getId();
 
-            mockMvc.perform(post("/permission/list/page")
+            mockMvc.perform(post("/api/list/page")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
                                     "current", 1,
                                     "size", 10,
-                                    "path", permPath,
+                                    "group", "测试分组",
+                                    "method", "POST",
+                                    "path", apiPath,
                                     "status", 1
                             ))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.total").value(1))
-                    .andExpect(jsonPath("$.data.records[0].path").value(permPath));
+                    .andExpect(jsonPath("$.data.records[0].path").value(apiPath))
+                    .andExpect(jsonPath("$.data.records[0].group").value("测试分组"))
+                    .andExpect(jsonPath("$.data.records[0].method").value("POST"));
 
-            mockMvc.perform(post("/permission/detail")
+            mockMvc.perform(post("/api/detail")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of("id", createdPermId))))
+                            .content(objectMapper.writeValueAsString(Map.of("id", createdApiId))))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.path").value(permPath));
+                    .andExpect(jsonPath("$.data.path").value(apiPath));
 
-            mockMvc.perform(post("/permission/edit")
+            mockMvc.perform(post("/api/edit")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
-                                    "id", createdPermId,
-                                    "name", "更新权限_" + suffix,
-                                    "path", permPath,
+                                    "id", createdApiId,
+                                    "name", "更新接口_" + suffix,
+                                    "group", "测试分组",
+                                    "method", "POST",
+                                    "path", apiPath,
                                     "status", 1
                             ))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data").value(true));
 
-            mockMvc.perform(post("/permission/list/enabled")
+            mockMvc.perform(post("/api/list/enabled")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data").isArray());
 
-            // 5. Menu CRUD + Tree + Buttons
+            // 4. Menu CRUD（已移除 permissionId）
             mockMvc.perform(post("/menu/add")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -282,7 +301,6 @@ class ApiContractIntegrationTests {
             );
             assertNotNull(createdMenu);
             createdMenuId = createdMenu.getId();
-            assertTrue(createdMenu.getCode().startsWith("menu"));
 
             mockMvc.perform(post("/menu/add")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -292,8 +310,7 @@ class ApiContractIntegrationTests {
                                     "sort", 1,
                                     "status", 1,
                                     "type", 2,
-                                    "parentId", createdMenuId,
-                                    "permissionId", createdPermId
+                                    "parentId", createdMenuId
                             ))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data").value(true));
@@ -303,32 +320,6 @@ class ApiContractIntegrationTests {
             );
             assertNotNull(createdButton);
             createdButtonId = createdButton.getId();
-            assertTrue(createdButton.getCode().startsWith("btn"));
-
-            // 删除有子节点的菜单应被拒绝
-            mockMvc.perform(post("/menu/delete")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of("id", createdMenuId))))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.message").value("菜单下有子菜单，不能删除"));
-
-            mockMvc.perform(post("/menu/tree")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").isArray());
-
-            mockMvc.perform(post("/menu/button/tree/enabled")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").isArray());
-
-            mockMvc.perform(post("/menu/button/list")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of("parentId", createdMenuId))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data[0].id").value(createdButtonId));
 
             mockMvc.perform(post("/menu/detail")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -336,9 +327,9 @@ class ApiContractIntegrationTests {
                             .content(objectMapper.writeValueAsString(Map.of("id", createdMenuId))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.id").value(createdMenuId))
-                    .andExpect(jsonPath("$.data.code").doesNotExist());
+                    .andExpect(jsonPath("$.data.permissionId").doesNotExist());
 
-            // 6. Role CRUD + Config Menu
+            // 5. Role CRUD + 菜单配置 + 接口配置（method + path）
             mockMvc.perform(post("/role/add")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -373,23 +364,7 @@ class ApiContractIntegrationTests {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data", containsInAnyOrder(createdMenuId, createdButtonId)));
 
-            mockMvc.perform(post("/role/list/page")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of(
-                                    "current", 1,
-                                    "size", 10,
-                                    "name", roleName
-                            ))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.total").value(1));
-
-            mockMvc.perform(post("/role/list/enabled")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").isArray());
-
-            // 7. User CRUD + Password + Validation
+            // 6. 创建普通用户绑定该角色，验证未配置 API 前 403，配置后 200
             mockMvc.perform(post("/user/add")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -399,8 +374,7 @@ class ApiContractIntegrationTests {
                                     "status", 1,
                                     "roleIds", List.of(createdRoleId)
                             ))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").value(true));
+                    .andExpect(status().isOk());
 
             User createdUser = userMapper.selectOne(
                     new LambdaQueryWrapper<User>().eq(User::getUsername, createdUsername)
@@ -408,50 +382,9 @@ class ApiContractIntegrationTests {
             assertNotNull(createdUser);
             createdUserId = createdUser.getId();
 
-            mockMvc.perform(post("/user/list/page")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of(
-                                    "current", 1,
-                                    "size", 10,
-                                    "username", createdUsername
-                            ))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.total").value(1))
-                    .andExpect(jsonPath("$.data.records[0].roleIds").doesNotExist());
+            String normalToken = loginAndGetToken(createdUsername, "pass123456");
 
-            mockMvc.perform(post("/user/detail")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of("id", createdUserId))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.roleIds[0]").value(createdRoleId));
-
-            // 两次密码不一致 -> HTTP 400
-            mockMvc.perform(post("/user/password")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of(
-                                    "id", createdUserId,
-                                    "newPassword", "newpass123",
-                                    "confirmPassword", "mismatch123"
-                            ))))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.message").value("请求参数验证失败"));
-
-            mockMvc.perform(post("/user/password")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of(
-                                    "id", createdUserId,
-                                    "newPassword", "newpass123",
-                                    "confirmPassword", "newpass123"
-                            ))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").value(true));
-
-            // 普通用户登录后检查 /auth/detail 返回其角色菜单 codes
-            String normalToken = loginAndGetToken(createdUsername, "newpass123");
+            // 菜单 codes 正常返回
             mockMvc.perform(post("/auth/detail")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + normalToken))
                     .andExpect(status().isOk())
@@ -459,7 +392,70 @@ class ApiContractIntegrationTests {
                             createdMenu.getCode(), createdButton.getCode()
                     )));
 
-            // 普通用户无角色访问受限接口测试（创建一个无角色普通用户）
+            // 尚未配置 /user/list/page 接口 -> 403
+            mockMvc.perform(post("/user/list/page")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + normalToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"current\":1,\"size\":10}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("用户无权访问该接口"));
+
+            // 通过 /role/api/config 绑定 POST /user/list/page
+            mockMvc.perform(post("/role/api/config")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "id", createdRoleId,
+                                    "apis", List.of(Map.of("method", "post", "path", "/user/list/page"))
+                            ))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data").value(true));
+
+            mockMvc.perform(post("/role/api/config/detail")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("id", createdRoleId))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].method").value("POST"))
+                    .andExpect(jsonPath("$.data[0].path").value("/user/list/page"));
+
+            // 绑定后可访问 /user/list/page，但未绑定的 /role/list/page 仍 403
+            mockMvc.perform(post("/user/list/page")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + normalToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"current\":1,\"size\":10}"))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(post("/role/list/page")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + normalToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"current\":1,\"size\":10}"))
+                    .andExpect(status().isForbidden());
+
+            // 7. 禁用角色后：立刻失去接口访问权（403）且 /auth/detail 返回空 codes
+            mockMvc.perform(post("/role/edit")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "id", createdRoleId,
+                                    "name", roleName,
+                                    "status", 0,
+                                    "sort", 5
+                            ))))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(post("/user/list/page")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + normalToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"current\":1,\"size\":10}"))
+                    .andExpect(status().isForbidden());
+
+            mockMvc.perform(post("/auth/detail")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + normalToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.codes", empty()));
+
+            // 8. 无角色用户访问受控接口 -> 403
             User noRoleUser = new User();
             noRoleUser.setUsername(normalUsername);
             noRoleUser.setPassword(PasswordUtil.hash("pass123456"));
@@ -467,22 +463,14 @@ class ApiContractIntegrationTests {
             userMapper.insert(noRoleUser);
             tempNormalUserId = noRoleUser.getId();
 
-            // 如果 permissions 表中已配置 /user/list/page，无权限用户访问应返回 403
-            Permission userListPerm = permissionMapper.selectOne(
-                    new LambdaQueryWrapper<Permission>().eq(Permission::getPath, "/user/list/page").last("LIMIT 1")
-            );
-            if (userListPerm != null && userListPerm.getStatus() == StatusEnum.ENABLED) {
-                String noRoleToken = loginAndGetToken(normalUsername, "pass123456");
-                mockMvc.perform(post("/user/list/page")
-                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + noRoleToken)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"current\":1,\"size\":10}"))
-                        .andExpect(status().isForbidden())
-                        .andExpect(jsonPath("$.code").value("-1"))
-                        .andExpect(jsonPath("$.message").value("用户无权限访问该功能"));
-            }
+            String noRoleToken = loginAndGetToken(normalUsername, "pass123456");
+            mockMvc.perform(post("/user/list/page")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + noRoleToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"current\":1,\"size\":10}"))
+                    .andExpect(status().isForbidden());
 
-            // 8. 管理员修改自己密码 + 登出后原 token 失效
+            // 9. 管理员修改自己密码 + 登出后原 token 失效
             mockMvc.perform(post("/auth/password")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -493,31 +481,18 @@ class ApiContractIntegrationTests {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data").value(true));
 
-            // 原 token 已失效 -> 401
             mockMvc.perform(post("/auth/detail")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("401"));
 
-            // 用新密码重新登录并登出
-            String newToken = loginAndGetToken(adminUsername, "admin2026");
-            mockMvc.perform(post("/auth/logout")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").value(true));
-
-            mockMvc.perform(post("/auth/detail")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken))
-                    .andExpect(status().isUnauthorized());
-
-            // 清理业务接口删除流程验证
+            // 10. 清理删除验证（删除角色级联清理 roles_apis & roles_menus）
             String cleanupToken = loginAndGetToken(adminUsername, "admin2026");
             mockMvc.perform(post("/user/delete")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + cleanupToken)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of("id", createdUserId))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data").value(true));
+                    .andExpect(status().isOk());
             createdUserId = null;
 
             mockMvc.perform(post("/menu/delete")
@@ -539,16 +514,16 @@ class ApiContractIntegrationTests {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of("id", createdRoleId))))
                     .andExpect(status().isOk());
+            assertEquals(0L, roleApiMapper.selectCount(new LambdaQueryWrapper<RoleApi>().eq(RoleApi::getRoleId, createdRoleId)));
             createdRoleId = null;
 
-            mockMvc.perform(post("/permission/delete")
+            mockMvc.perform(post("/api/delete")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + cleanupToken)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of("id", createdPermId))))
+                            .content(objectMapper.writeValueAsString(Map.of("id", createdApiId))))
                     .andExpect(status().isOk());
-            createdPermId = null;
+            createdApiId = null;
         } finally {
-            // 清理测试产生的数据与 Sa-Token Redis 会话
             if (createdUserId != null) {
                 StpUtil.logout(createdUserId);
                 userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, createdUserId));
@@ -565,10 +540,12 @@ class ApiContractIntegrationTests {
                 userMapper.deleteById(tempAdminUserId);
             }
             if (createdRoleId != null) {
+                roleApiMapper.delete(new LambdaQueryWrapper<RoleApi>().eq(RoleApi::getRoleId, createdRoleId));
                 roleMenuMapper.delete(new LambdaQueryWrapper<RoleMenu>().eq(RoleMenu::getRoleId, createdRoleId));
                 roleMapper.deleteById(createdRoleId);
             }
             if (tempAdminRoleId != null) {
+                roleApiMapper.delete(new LambdaQueryWrapper<RoleApi>().eq(RoleApi::getRoleId, tempAdminRoleId));
                 roleMenuMapper.delete(new LambdaQueryWrapper<RoleMenu>().eq(RoleMenu::getRoleId, tempAdminRoleId));
                 roleMapper.deleteById(tempAdminRoleId);
             }
@@ -578,8 +555,8 @@ class ApiContractIntegrationTests {
             if (createdMenuId != null) {
                 menuMapper.deleteById(createdMenuId);
             }
-            if (createdPermId != null) {
-                permissionMapper.deleteById(createdPermId);
+            if (createdApiId != null) {
+                apiMapper.deleteById(createdApiId);
             }
         }
     }

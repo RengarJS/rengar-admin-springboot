@@ -1,6 +1,5 @@
 package com.rengar.module.menu.entity;
 
-import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.rengar.common.constant.MenuTypeEnum;
@@ -29,7 +28,4 @@ public class Menu extends BaseEntity {
     private Integer parentId;
 
     private String code;
-
-    @TableField(value = "permission_id", updateStrategy = FieldStrategy.ALWAYS)
-    private Integer permissionId;
 }

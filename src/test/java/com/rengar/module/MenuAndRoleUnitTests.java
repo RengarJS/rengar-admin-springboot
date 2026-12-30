@@ -7,12 +7,16 @@ import com.rengar.module.menu.dto.MenuTreeResponse;
 import com.rengar.module.menu.entity.Menu;
 import com.rengar.module.menu.mapper.MenuMapper;
 import com.rengar.module.menu.service.MenuService;
+import com.rengar.module.role.dto.RoleApiItem;
+import com.rengar.module.role.dto.RoleConfigApiRequest;
 import com.rengar.module.role.dto.RoleConfigMenuRequest;
 import com.rengar.module.role.dto.RoleEditRequest;
 import com.rengar.module.role.entity.Role;
+import com.rengar.module.role.mapper.RoleApiMapper;
 import com.rengar.module.role.mapper.RoleMapper;
 import com.rengar.module.role.mapper.RoleMenuMapper;
 import com.rengar.module.role.service.RoleService;
+import com.rengar.module.user.mapper.UserRoleMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -40,6 +44,12 @@ class MenuAndRoleUnitTests {
 
     @Mock
     private RoleMenuMapper roleMenuMapper;
+
+    @Mock
+    private RoleApiMapper roleApiMapper;
+
+    @Mock
+    private UserRoleMapper userRoleMapper;
 
     @InjectMocks
     private RoleService roleService;
@@ -110,5 +120,12 @@ class MenuAndRoleUnitTests {
         BusinessException configEx = assertThrows(BusinessException.class, () -> roleService.configMenu(configReq));
         assertEquals(HttpStatus.BAD_REQUEST, configEx.getStatus());
         assertEquals("管理员角色禁止修改", configEx.getMessage());
+
+        RoleConfigApiRequest apiConfigReq = new RoleConfigApiRequest();
+        apiConfigReq.setId(1);
+        apiConfigReq.setApis(List.of(new RoleApiItem("POST", "/user/list/page")));
+        BusinessException apiConfigEx = assertThrows(BusinessException.class, () -> roleService.configApis(apiConfigReq));
+        assertEquals(HttpStatus.BAD_REQUEST, apiConfigEx.getStatus());
+        assertEquals("管理员角色禁止修改", apiConfigEx.getMessage());
     }
 }

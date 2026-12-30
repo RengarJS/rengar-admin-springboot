@@ -9,20 +9,29 @@ import com.rengar.common.response.ApiResponse;
 import com.rengar.common.response.ResponseUtil;
 import com.rengar.common.util.PageUtil;
 import com.rengar.module.role.dto.RoleAddRequest;
+import com.rengar.module.role.dto.RoleApiItem;
+import com.rengar.module.role.dto.RoleConfigApiRequest;
 import com.rengar.module.role.dto.RoleConfigMenuRequest;
 import com.rengar.module.role.dto.RoleDetailResponse;
 import com.rengar.module.role.dto.RoleEditRequest;
 import com.rengar.module.role.dto.RoleListPageRequest;
 import com.rengar.module.role.entity.Role;
+import com.rengar.module.role.entity.RoleApi;
 import com.rengar.module.role.entity.RoleMenu;
+import com.rengar.module.role.mapper.RoleApiMapper;
 import com.rengar.module.role.mapper.RoleMapper;
 import com.rengar.module.role.mapper.RoleMenuMapper;
+import com.rengar.module.user.entity.UserRole;
+import com.rengar.module.user.mapper.UserRoleMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * 角色管理业务服务（与 rengar-admin-fastapi app/services/role.py 1:1 一致）
@@ -33,6 +42,8 @@ public class RoleService {
 
     private final RoleMapper roleMapper;
     private final RoleMenuMapper roleMenuMapper;
+    private final RoleApiMapper roleApiMapper;
+    private final UserRoleMapper userRoleMapper;
 
     public ApiResponse<Boolean> add(RoleAddRequest data) {
         Long existingCount = roleMapper.selectCount(
@@ -74,12 +85,12 @@ public class RoleService {
         role.setName(data.getName());
         role.setStatus(data.getStatus() != null ? data.getStatus() : StatusEnum.ENABLED);
         role.setSort(data.getSort() != null ? data.getSort() : 1);
-        // 保护 isAdmin 不被修改
         roleMapper.updateById(role);
 
         return ResponseUtil.success(true);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public ApiResponse<Boolean> remove(Integer id) {
         Role role = roleMapper.selectById(id);
         if (role == null) {
@@ -90,6 +101,9 @@ public class RoleService {
             throw BusinessException.badRequest("不能删除管理员角色");
         }
 
+        roleMenuMapper.delete(new LambdaQueryWrapper<RoleMenu>().eq(RoleMenu::getRoleId, id));
+        roleApiMapper.delete(new LambdaQueryWrapper<RoleApi>().eq(RoleApi::getRoleId, id));
+        userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getRoleId, id));
         roleMapper.deleteById(id);
         return ResponseUtil.success(true);
     }
@@ -142,7 +156,8 @@ public class RoleService {
         roleMenuMapper.delete(new LambdaQueryWrapper<RoleMenu>().eq(RoleMenu::getRoleId, data.getId()));
 
         if (data.getMenuIds() != null && !data.getMenuIds().isEmpty()) {
-            for (Integer menuId : data.getMenuIds()) {
+            Set<Integer> uniqueMenuIds = new LinkedHashSet<>(data.getMenuIds());
+            for (Integer menuId : uniqueMenuIds) {
                 RoleMenu roleMenu = new RoleMenu();
                 roleMenu.setRoleId(data.getId());
                 roleMenu.setMenuId(menuId);
@@ -169,5 +184,56 @@ public class RoleService {
                 .toList();
 
         return ResponseUtil.success(menuIds);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public ApiResponse<Boolean> configApis(RoleConfigApiRequest data) {
+        Role role = roleMapper.selectById(data.getId());
+        if (role == null) {
+            throw BusinessException.notFound("角色不存在");
+        }
+
+        if (Boolean.TRUE.equals(role.getIsAdmin())) {
+            throw BusinessException.badRequest("管理员角色禁止修改");
+        }
+
+        roleApiMapper.delete(new LambdaQueryWrapper<RoleApi>().eq(RoleApi::getRoleId, data.getId()));
+
+        if (data.getApis() != null && !data.getApis().isEmpty()) {
+            Set<String> seen = new LinkedHashSet<>();
+            for (RoleApiItem item : data.getApis()) {
+                String method = item.getMethod().trim().toUpperCase(Locale.ROOT);
+                String path = item.getPath().trim();
+                String dedupKey = method + ":" + path;
+                if (!seen.add(dedupKey)) {
+                    continue;
+                }
+                RoleApi roleApi = new RoleApi();
+                roleApi.setRoleId(data.getId());
+                roleApi.setApiMethod(method);
+                roleApi.setApiPath(path);
+                roleApiMapper.insert(roleApi);
+            }
+        }
+
+        return ResponseUtil.success(true);
+    }
+
+    public ApiResponse<List<RoleApiItem>> configApisDetail(Integer id) {
+        Role role = roleMapper.selectById(id);
+        if (role == null) {
+            throw BusinessException.notFound("角色不存在");
+        }
+
+        List<RoleApiItem> items = roleApiMapper.selectList(
+                        new LambdaQueryWrapper<RoleApi>()
+                                .eq(RoleApi::getRoleId, id)
+                                .orderByAsc(RoleApi::getApiPath, RoleApi::getApiMethod)
+                )
+                .stream()
+                .map(row -> new RoleApiItem(row.getApiMethod(), row.getApiPath()))
+                .toList();
+
+        return ResponseUtil.success(items);
     }
 }

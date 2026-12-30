@@ -24,7 +24,6 @@ public class MenuTreeResponse {
     private MenuTypeEnum type;
     private Integer parentId;
     private String code;
-    private Integer permissionId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<MenuTreeResponse> children;

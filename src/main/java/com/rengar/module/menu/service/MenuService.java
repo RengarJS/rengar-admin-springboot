@@ -50,7 +50,6 @@ public class MenuService {
         menu.setStatus(data.getStatus() != null ? data.getStatus() : StatusEnum.ENABLED);
         menu.setType(data.getType());
         menu.setParentId(data.getParentId());
-        menu.setPermissionId(data.getPermissionId());
         menu.setCode(code);
         menuMapper.insert(menu);
 
@@ -69,7 +68,6 @@ public class MenuService {
         menu.setStatus(data.getStatus() != null ? data.getStatus() : StatusEnum.ENABLED);
         menu.setType(data.getType());
         menu.setParentId(data.getParentId());
-        menu.setPermissionId(data.getPermissionId());
         menuMapper.updateById(menu);
 
         return ResponseUtil.success(true);
@@ -199,7 +197,6 @@ public class MenuService {
                 menu.getType(),
                 menu.getParentId(),
                 menu.getCode(),
-                menu.getPermissionId(),
                 menu.getCreatedAt(),
                 menu.getUpdatedAt(),
                 children

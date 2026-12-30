@@ -38,7 +38,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleNotPermissionException(Exception ex) {
         log.debug("Sa-Token authorization failed: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(ResponseUtil.fail("用户无权限访问该功能"));
+                .body(ResponseUtil.fail("用户无权访问该接口"));
     }
 
     @ExceptionHandler(BusinessException.class)

@@ -87,16 +87,15 @@ public class AuthService {
                 .map(UserRole::getRoleId)
                 .toList();
 
-        boolean isAdmin = false;
-        if (!userRoleIds.isEmpty()) {
-            Long adminCount = roleMapper.selectCount(
-                    new LambdaQueryWrapper<Role>()
-                            .eq(Role::getIsAdmin, true)
-                            .eq(Role::getStatus, StatusEnum.ENABLED)
-                            .in(Role::getId, userRoleIds)
-            );
-            isAdmin = adminCount != null && adminCount > 0;
-        }
+        List<Role> enabledRoles = userRoleIds.isEmpty()
+                ? List.of()
+                : roleMapper.selectList(
+                        new LambdaQueryWrapper<Role>()
+                                .eq(Role::getStatus, StatusEnum.ENABLED)
+                                .in(Role::getId, userRoleIds)
+                );
+
+        boolean isAdmin = enabledRoles.stream().anyMatch(role -> Boolean.TRUE.equals(role.getIsAdmin()));
 
         if (isAdmin) {
             List<Menu> allEnabledMenus = menuMapper.selectList(
@@ -107,11 +106,12 @@ public class AuthService {
             menuCodes = new ArrayList<>(new LinkedHashSet<>(
                     allEnabledMenus.stream().map(Menu::getCode).toList()
             ));
-        } else if (!userRoleIds.isEmpty()) {
+        } else if (!enabledRoles.isEmpty()) {
+            List<Integer> enabledRoleIds = enabledRoles.stream().map(Role::getId).toList();
             List<Integer> menuIds = roleMenuMapper.selectList(
                             new LambdaQueryWrapper<RoleMenu>()
                                     .select(RoleMenu::getMenuId)
-                                    .in(RoleMenu::getRoleId, userRoleIds)
+                                    .in(RoleMenu::getRoleId, enabledRoleIds)
                     )
                     .stream()
                     .map(RoleMenu::getMenuId)
@@ -122,6 +122,7 @@ public class AuthService {
                         new LambdaQueryWrapper<Menu>()
                                 .select(Menu::getCode)
                                 .in(Menu::getId, menuIds)
+                                .eq(Menu::getStatus, StatusEnum.ENABLED)
                 );
                 menuCodes = new ArrayList<>(new LinkedHashSet<>(
                         menus.stream().map(Menu::getCode).toList()
