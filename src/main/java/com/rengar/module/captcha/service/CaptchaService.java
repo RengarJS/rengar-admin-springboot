@@ -60,15 +60,13 @@ public class CaptchaService {
     }
 
     public ApiResponse<CaptchaVerifyResponse> verifyCaptcha(CaptchaVerifyRequest request) {
+        // 原子读取并删除，防止并发重放和 X 坐标枚举爆破
         String redisKey = AppConstants.REDIS_CAPTCHA_PREFIX + request.getCaptchaId();
-        String raw = redisTemplate.opsForValue().get(redisKey);
+        String raw = redisTemplate.opsForValue().getAndDelete(redisKey);
 
         if (!StringUtils.hasText(raw)) {
             throw BusinessException.badRequest("验证码已过期或不存在");
         }
-
-        // 无论成功或失败均立即删除，防止 X 坐标枚举爆破
-        redisTemplate.delete(redisKey);
 
         double targetX;
         try {
@@ -111,11 +109,10 @@ public class CaptchaService {
             throw BusinessException.badRequest("验证码已失效，请重新验证");
         }
         String tokenKey = AppConstants.REDIS_CAPTCHA_TOKEN_PREFIX + captchaToken;
-        String stored = redisTemplate.opsForValue().get(tokenKey);
+        String stored = redisTemplate.opsForValue().getAndDelete(tokenKey);
         if (!StringUtils.hasText(stored)) {
             throw BusinessException.badRequest("验证码已失效，请重新验证");
         }
-        redisTemplate.delete(tokenKey);
     }
 
     private String randomString(String alphabet, int length) {

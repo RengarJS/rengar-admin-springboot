@@ -26,8 +26,6 @@ import com.rengar.module.user.mapper.UserMapper;
 import com.rengar.module.user.mapper.UserRoleMapper;
 import com.rengar.security.UserInfo;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -37,7 +35,6 @@ import java.util.List;
 /**
  * 授权认证业务服务（基于 Sa-Token 1.46.0，与 rengar-admin-fastapi 1:1 接口契约一致）
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -48,7 +45,6 @@ public class AuthService {
     private final RoleMenuMapper roleMenuMapper;
     private final MenuMapper menuMapper;
     private final CaptchaService captchaService;
-    private final StringRedisTemplate redisTemplate;
 
     public ApiResponse<AuthLoginResponse> login(AuthLoginRequest data) {
         try {
@@ -157,12 +153,6 @@ public class AuthService {
 
         // 密码变更后强制注销所有已签发令牌
         StpUtil.logout(user.getId());
-
-        try {
-            redisTemplate.delete(AppConstants.REDIS_USER_DETAIL_PREFIX + user.getId());
-        } catch (Exception ex) {
-            log.debug("Failed to delete user_detail cache for userId={}: {}", user.getId(), ex.getMessage());
-        }
 
         return ResponseUtil.success(true);
     }
