@@ -20,3 +20,11 @@ app:
     secret-key: replace_with_random_secret
     algorithm: HS256
     expire-minutes: 60
+
+# 本机部署脚本读取的服务器配置；生产服务运行时不使用这些字段
+deploy:
+  ssh_host: "replace_with_server_host"
+  ssh_user: "root"
+  ssh_port: 22
+  ssh_password: "replace_with_ssh_password" # 服务器 SSH 登录密码，仅保存在本机配置，切勿提交真实密码
+  image_tag: "replace_with_image_tag"

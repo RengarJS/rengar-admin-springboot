@@ -82,7 +82,16 @@ SPRING_PROFILES_ACTIVE=prod ./mvnw spring-boot:run
 
 ## 生产部署
 
-在项目根目录执行 `./deploy/deploy.sh root@服务器地址 22 1.0.0`。最后一个参数为镜像标签。需要 SSH、Docker Buildx、JDK 21 和 Maven Wrapper。构建跳过会写入数据库的集成测试。
+在项目根目录支持以下两种部署方式（需要 SSH、Docker Buildx、JDK 21、Maven Wrapper 和 Python 3。构建跳过会写入数据库的集成测试）：
+
+1. **读取本机 `deploy` 配置（推荐）**：在被 `.gitignore` 忽略且打包 JAR 时自动排除的 `src/main/resources/application-local.yaml`（或通过 `CONFIG_FILE` / `--config` 指定的文件）中填写模板里的 `deploy` 段（`ssh_host`、`ssh_user`、`ssh_port`、`ssh_password`、`image_tag`；若使用 SSH 密钥登录可留空 `ssh_password`），然后执行：
+   ```bash
+   ./deploy/deploy.sh
+   # 或指定配置文件：python3 deploy/publish.py --config /path/to/deploy.yaml
+   ```
+   部署脚本会通过临时 `SSH_ASKPASS` 文件安全传递 `ssh_password`（执行完毕自动清理），不会将密码暴露在命令行参数中。
+
+2. **直接传参**：`./deploy/deploy.sh root@服务器地址 22 1.0.0`，最后一个参数为镜像标签。
 
 服务器需要 Docker、Bash、flock、curl 和 Python 3。预先配置 `/opt/rengar-admin-springboot/env/.env.prod`（权限 600），填写 DB_HOST、DB_PORT、DB_DATABASE、DB_USERNAME、DB_PASSWORD、REDIS_HOST、REDIS_PORT、REDIS_DB、REDIS_PASSWORD、TOKEN_SECRET_KEY、TOKEN_ALGORITHM、TOKEN_EXPIRE_MINUTES。使用 shared-services 网络中的 mysql8 和 redis。脚本不上传本地凭据，不运行初始化或迁移。
 
