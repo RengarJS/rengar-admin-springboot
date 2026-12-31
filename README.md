@@ -79,3 +79,11 @@ SPRING_PROFILES_ACTIVE=prod ./mvnw spring-boot:run
 ```
 
 启动后访问 Swagger 文档：`http://127.0.0.1:8000/docs`
+
+## 生产部署
+
+在项目根目录执行 `./deploy/deploy.sh root@服务器地址 22 1.0.0`。最后一个参数为镜像标签。需要 SSH、Docker Buildx、JDK 21 和 Maven Wrapper。构建跳过会写入数据库的集成测试。
+
+服务器需要 Docker、Bash、flock、curl 和 Python 3。预先配置 `/opt/rengar-admin-springboot/env/.env.prod`（权限 600），填写 DB_HOST、DB_PORT、DB_DATABASE、DB_USERNAME、DB_PASSWORD、REDIS_HOST、REDIS_PORT、REDIS_DB、REDIS_PASSWORD、TOKEN_SECRET_KEY、TOKEN_ALGORITHM、TOKEN_EXPIRE_MINUTES。使用 shared-services 网络中的 mysql8 和 redis。脚本不上传本地凭据，不运行初始化或迁移。
+
+部署会替换当前对外服务的后端。脚本先在临时回环端口检查验证码接口，再接管 `127.0.0.1:8000`，切换可能短暂中断。正式端口或 `https://rengar-admin-api.rengarjs.cn` 检查失败时恢复原服务。跨框架切换保留已停止的旧容器。
