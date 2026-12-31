@@ -4,6 +4,7 @@ import com.rengar.common.constant.MenuTypeEnum;
 import com.rengar.common.constant.StatusEnum;
 import com.rengar.common.util.CaptchaImageUtil;
 import com.rengar.common.util.PasswordUtil;
+import com.rengar.common.util.RsaCryptoUtil;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
@@ -76,5 +77,22 @@ class EnumAndUtilTests {
         assertNotNull(puzzleImage);
         assertEquals(CaptchaImageUtil.PUZZLE_SIZE, puzzleImage.getWidth());
         assertEquals(CaptchaImageUtil.PUZZLE_SIZE, puzzleImage.getHeight());
+    }
+
+    @Test
+    void rsaOaepSha256EncryptAndDecryptRoundTrip() throws Exception {
+        RsaCryptoUtil.PemKeyPair pair = RsaCryptoUtil.generateKeyPairPem();
+        assertTrue(pair.publicKey().startsWith("-----BEGIN PUBLIC KEY-----"));
+        assertTrue(pair.privateKey().startsWith("-----BEGIN PRIVATE KEY-----"));
+
+        String secret = "Admin@2027!密码";
+        String ct1 = RsaCryptoUtil.encrypt(secret, pair.publicKey());
+        String ct2 = RsaCryptoUtil.encrypt(secret, pair.publicKey());
+        assertNotEquals(ct1, ct2);
+
+        var privateKey = RsaCryptoUtil.parsePrivateKey(pair.privateKey());
+        assertEquals(secret, RsaCryptoUtil.decrypt(ct1, privateKey));
+        assertEquals(secret, RsaCryptoUtil.decrypt(ct2, privateKey));
+        assertThrows(Exception.class, () -> RsaCryptoUtil.decrypt("invalid-ciphertext", privateKey));
     }
 }

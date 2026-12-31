@@ -13,6 +13,7 @@ import com.rengar.module.auth.dto.AuthDetailResponse;
 import com.rengar.module.auth.dto.AuthLoginRequest;
 import com.rengar.module.auth.dto.AuthLoginResponse;
 import com.rengar.module.auth.dto.AuthPasswordRequest;
+import com.rengar.module.auth.dto.AuthPublicKeyResponse;
 import com.rengar.module.captcha.service.CaptchaService;
 import com.rengar.module.menu.entity.Menu;
 import com.rengar.module.menu.mapper.MenuMapper;
@@ -45,6 +46,11 @@ public class AuthService {
     private final RoleMenuMapper roleMenuMapper;
     private final MenuMapper menuMapper;
     private final CaptchaService captchaService;
+    private final PasswordCryptoService passwordCryptoService;
+
+    public ApiResponse<AuthPublicKeyResponse> getPublicKey() {
+        return ResponseUtil.success(new AuthPublicKeyResponse(passwordCryptoService.getPublicKey()));
+    }
 
     public ApiResponse<AuthLoginResponse> login(AuthLoginRequest data) {
         try {
@@ -53,7 +59,8 @@ public class AuthService {
             throw BusinessException.badRequest("验证码已失效，请重新验证");
         }
 
-        User user = verifyUser(data.getUsername(), data.getPassword());
+        String plainPassword = passwordCryptoService.decryptPassword(data.getPassword(), 6, 24, "密码");
+        User user = verifyUser(data.getUsername(), plainPassword);
         if (user == null) {
             throw BusinessException.badRequest("用户名或密码错误");
         }
@@ -145,11 +152,14 @@ public class AuthService {
             throw BusinessException.notFound("用户不存在");
         }
 
-        if (!PasswordUtil.verify(data.getOldPassword(), user.getPassword())) {
+        String oldPassword = passwordCryptoService.decryptPassword(data.getOldPassword(), 6, 24, "旧密码");
+        String newPassword = passwordCryptoService.decryptPassword(data.getNewPassword(), 6, 24, "新密码");
+
+        if (!PasswordUtil.verify(oldPassword, user.getPassword())) {
             throw BusinessException.badRequest("原密码错误");
         }
 
-        user.setPassword(PasswordUtil.hash(data.getNewPassword()));
+        user.setPassword(PasswordUtil.hash(newPassword));
         userMapper.updateById(user);
 
         // 密码变更后强制注销所有已签发令牌

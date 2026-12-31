@@ -15,6 +15,7 @@ public final class AppConstants {
     // Redis key 前缀
     public static final String REDIS_CAPTCHA_PREFIX = "captcha:";
     public static final String REDIS_CAPTCHA_TOKEN_PREFIX = "captcha:token:";
+    public static final String REDIS_AUTH_RSA_KEYPAIR_KEY = "auth:rsa:keypair";
 
     // Redis 缓存过期时间（秒）
     public static final long CAPTCHA_EXPIRE_SECONDS = 120L;

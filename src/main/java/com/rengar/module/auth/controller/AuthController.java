@@ -6,6 +6,7 @@ import com.rengar.module.auth.dto.AuthDetailResponse;
 import com.rengar.module.auth.dto.AuthLoginRequest;
 import com.rengar.module.auth.dto.AuthLoginResponse;
 import com.rengar.module.auth.dto.AuthPasswordRequest;
+import com.rengar.module.auth.dto.AuthPublicKeyResponse;
 import com.rengar.module.auth.service.AuthService;
 import com.rengar.security.CurrentUser;
 import com.rengar.security.UserInfo;
@@ -28,6 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+
+    @SaIgnore
+    @Operation(summary = "获取密码加密公钥")
+    @PostMapping("/public-key")
+    public ApiResponse<AuthPublicKeyResponse> publicKey() {
+        return authService.getPublicKey();
+    }
 
     @SaIgnore
     @Operation(summary = "用户登录")

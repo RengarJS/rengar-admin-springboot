@@ -3,6 +3,7 @@ package com.rengar.module.user.dto;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.rengar.common.constant.StatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -21,9 +22,9 @@ public class UserAddRequest {
     @Schema(description = "用户名", requiredMode = Schema.RequiredMode.REQUIRED)
     private String username;
 
-    @NotNull(message = "密码不能为空")
-    @Size(min = 6, max = 128, message = "密码长度必须在6到128之间")
-    @Schema(description = "密码必填", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "密码不能为空")
+    @Size(min = 1, max = 2048, message = "密码密文格式错误")
+    @Schema(description = "RSA 加密后的密码", requiredMode = Schema.RequiredMode.REQUIRED)
     private String password;
 
     @NotNull(message = "用户状态不能为空")

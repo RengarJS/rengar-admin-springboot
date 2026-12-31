@@ -10,6 +10,7 @@ import com.rengar.common.response.ApiResponse;
 import com.rengar.common.response.ResponseUtil;
 import com.rengar.common.util.PageUtil;
 import com.rengar.common.util.PasswordUtil;
+import com.rengar.module.auth.service.PasswordCryptoService;
 import com.rengar.module.user.dto.UserAddRequest;
 import com.rengar.module.user.dto.UserDetailResponse;
 import com.rengar.module.user.dto.UserEditRequest;
@@ -36,6 +37,7 @@ public class UserService {
 
     private final UserMapper userMapper;
     private final UserRoleMapper userRoleMapper;
+    private final PasswordCryptoService passwordCryptoService;
 
     @Transactional(rollbackFor = Exception.class)
     public ApiResponse<Boolean> create(UserAddRequest data) {
@@ -46,9 +48,11 @@ public class UserService {
             throw BusinessException.badRequest("用户名已存在");
         }
 
+        String plainPassword = passwordCryptoService.decryptPassword(data.getPassword(), 6, 128, "密码");
+
         User user = new User();
         user.setUsername(data.getUsername());
-        user.setPassword(PasswordUtil.hash(data.getPassword()));
+        user.setPassword(PasswordUtil.hash(plainPassword));
         user.setStatus(data.getStatus() != null ? data.getStatus() : StatusEnum.ENABLED);
         userMapper.insert(user);
 
@@ -104,7 +108,13 @@ public class UserService {
             throw BusinessException.notFound("用户不存在");
         }
 
-        user.setPassword(PasswordUtil.hash(data.getNewPassword()));
+        String newPassword = passwordCryptoService.decryptPassword(data.getNewPassword(), 6, 128, "新密码");
+        String confirmPassword = passwordCryptoService.decryptPassword(data.getConfirmPassword(), 6, 128, "确认密码");
+        if (!newPassword.equals(confirmPassword)) {
+            throw BusinessException.badRequest("两次输入的密码不一致");
+        }
+
+        user.setPassword(PasswordUtil.hash(newPassword));
         userMapper.updateById(user);
 
         StpUtil.logout(user.getId());

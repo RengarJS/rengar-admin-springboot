@@ -18,9 +18,9 @@ public class AuthLoginRequest {
     @Schema(description = "用户名", requiredMode = Schema.RequiredMode.REQUIRED)
     private String username;
 
-    @NotNull(message = "密码不能为空")
-    @Size(min = 6, max = 24, message = "密码长度必须在6到24之间")
-    @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "密码不能为空")
+    @Size(min = 1, max = 2048, message = "密码密文格式错误")
+    @Schema(description = "RSA 加密后的密码", requiredMode = Schema.RequiredMode.REQUIRED)
     private String password;
 
     @NotBlank(message = "验证码凭证不能为空")

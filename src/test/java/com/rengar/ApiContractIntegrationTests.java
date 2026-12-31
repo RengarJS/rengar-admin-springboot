@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rengar.common.constant.AppConstants;
 import com.rengar.common.constant.StatusEnum;
 import com.rengar.common.util.PasswordUtil;
+import com.rengar.common.util.RsaCryptoUtil;
 import com.rengar.init.ApiSyncService;
 import com.rengar.module.api.entity.Api;
 import com.rengar.module.api.mapper.ApiMapper;
@@ -83,14 +84,14 @@ class ApiContractIntegrationTests {
     private ApiSyncService apiSyncService;
 
     @Test
-    void openApiDocsContainsAll35Endpoints() throws Exception {
+    void openApiDocsContainsAll36Endpoints() throws Exception {
         MvcResult result = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andReturn();
 
         JsonNode paths = objectMapper.readTree(result.getResponse().getContentAsString()).get("paths");
         List<String> expectedPaths = List.of(
-                "/auth/login", "/auth/detail", "/auth/logout", "/auth/password",
+                "/auth/public-key", "/auth/login", "/auth/detail", "/auth/logout", "/auth/password",
                 "/captcha/generate", "/captcha/verify",
                 "/user/add", "/user/list/page", "/user/detail", "/user/edit", "/user/password", "/user/delete",
                 "/role/add", "/role/list/page", "/role/list/enabled",
@@ -370,7 +371,7 @@ class ApiContractIntegrationTests {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
                                     "username", createdUsername,
-                                    "password", "pass123456",
+                                    "password", encryptPassword("pass123456"),
                                     "status", 1,
                                     "roleIds", List.of(createdRoleId)
                             ))))
@@ -475,8 +476,8 @@ class ApiContractIntegrationTests {
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
-                                    "oldPassword", "admin@2027",
-                                    "newPassword", "admin2026"
+                                    "oldPassword", encryptPassword("admin@2027"),
+                                    "newPassword", encryptPassword("admin2026")
                             ))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data").value(true));
@@ -588,7 +589,7 @@ class ApiContractIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "username", username,
-                                "password", password,
+                                "password", encryptPassword(password),
                                 "captchaToken", captchaToken
                         ))))
                 .andExpect(status().isOk())
@@ -598,5 +599,15 @@ class ApiContractIntegrationTests {
 
         return objectMapper.readTree(loginRes.getResponse().getContentAsString())
                 .path("data").path("token").asString();
+    }
+
+    private String encryptPassword(String plainText) throws Exception {
+        MvcResult keyRes = mockMvc.perform(post("/auth/public-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.publicKey").isNotEmpty())
+                .andReturn();
+        String publicKey = objectMapper.readTree(keyRes.getResponse().getContentAsString())
+                .path("data").path("publicKey").asString();
+        return RsaCryptoUtil.encrypt(plainText, publicKey);
     }
 }
