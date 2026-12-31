@@ -11,7 +11,7 @@
   - `security/`：Sa-Token 权限数据源（`StpInterfaceImpl`）、`@CurrentUser` 注解与参数解析器（`CurrentUserArgumentResolver`）及 `UserInfo`。
   - `init/`：命令行初始化任务（`InitTaskRunner`、`DataSyncService`、`ApiSyncService`、`UserSyncService`）。
   - `module/`：按业务领域划分的 `auth`、`captcha`、`user`、`role`、`menu`、`api` 六个模块，每模块包含 `controller/`、`service/`、`dto/`、`entity/`、`mapper/`。
-  - `src/main/resources/`：`application.yaml`、环境配置（`application-{dev,test,prod}.yaml`）与 `db/rengar_admin.sql`；`env/` 存放环境模板与本地配置文件。
+  - `src/main/resources/`：`application.yaml`、环境配置（`application-{dev,test,prod}.yaml`）、本地覆盖模板（`application-local.yaml.example`）与 `db/rengar_admin.sql`。
 
 ## 开发约定
 
@@ -22,7 +22,7 @@
   - 所有业务模块必须位于 `com.rengar.module.<模块>` 下：`MybatisPlusConfig` 的 `@MapperScan("com.rengar.module.*.mapper")` 以及 `SaTokenConfigure`、`ApiSyncService` 的拦截与路由扫描均依赖 `com.rengar.module` 包前缀。
   - 统一使用构造器注入（`@RequiredArgsConstructor` + `private final`）；DTO 使用 `@Data` 与 Jakarta Validation 注解（`@Valid`、`@NotBlank`、`@Size` 等）。
   - 需要兼容 snake_case 入参的驼峰字段应标注 `@JsonAlias("snake_case")`，与 FastAPI 行为一致。
-- **环境配置加载**：`application.yaml` 按 `${SPRING_PROFILES_ACTIVE:${env:dev}}` 决定激活环境，并通过 `optional:file:./env/.env.<profile>[.properties]` 自动导入环境变量（变量名与 `rengar-admin-fastapi` 一致）。`dev` 默认监听 `127.0.0.1:8000`，`test` / `prod` 默认监听 `0.0.0.0:8000`。
+- **环境配置加载**：采用 Spring Boot 标准多环境 YAML，`application.yaml` 设置 `spring.profiles.default: dev`，支持通过 `SPRING_PROFILES_ACTIVE` 或 `-Dspring.profiles.active` 切换 `dev` / `test` / `prod`；`application-dev.yaml` 通过 `optional:classpath:application-local.yaml` 自动加载 Git 忽略的本地覆盖配置（且在 `pom.xml` 中排除出最终 JAR），`test` / `prod` 通过环境变量、启动参数或外部配置文件覆盖占位符。`dev` 默认监听 `127.0.0.1:8000`，`test` / `prod` 默认监听 `0.0.0.0:8000`。
 - **统一响应与异常**：
   - Controller 统一返回 `ApiResponse<T>`，通过 `ResponseUtil.success(...)` / `fail(...)` / `unauth(...)` 构造（成功码 `"000000"`，失败码 `"-1"`，未认证 `"401"`）。
   - 业务错误抛出 `BusinessException`（如 `badRequest`、`notFound`、`forbidden`、`unauthorized`），由 `GlobalExceptionHandler` 统一映射为 HTTP 状态码与 `ApiResponse`。参数校验或反序列化失败统一返回 HTTP 400 和 `"请求参数验证失败"`。
@@ -36,7 +36,7 @@
 
 ## 认证、RBAC 与 Sa-Token 约定
 
-- **Sa-Token 模式**：启用 `StpLogicJwtForSimple`（JWT Simple 模式），通过 `Authorization: Bearer <token>` 传递令牌，登录态、注销与踢下线由 Redis 持久化管理；`TOKEN_EXPIRE_MINUTES` 在 `SaTokenConfigure` 启动时同步为 Sa-Token `timeout`。
+- **Sa-Token 模式**：启用 `StpLogicJwtForSimple`（JWT Simple 模式），通过 `Authorization: Bearer <token>` 传递令牌，登录态、注销与踢下线由 Redis 持久化管理；`sa-token.jwt-secret-key` 复用 `app.jwt.secret-key`，`app.jwt.expire-minutes` 在 `SaTokenConfigure` 启动时同步为 Sa-Token `timeout`。
 - **拦截与默认拒绝 RBAC**：
   - `SaTokenConfigure` 拦截 `com.rengar.module` 下的业务 Controller，自动放行 `OPTIONS` 预检以及 Swagger / OpenAPI / Spring 内置端点。
   - 公开接口（`/auth/login` 与 `/captcha/**`）须标注 `@SaIgnore`；仅需登录校验的接口限于 `/auth/**` 与 `/captcha/**`，通过 `@CurrentUser UserInfo` 注入当前用户。
@@ -58,7 +58,7 @@
 
 除非用户明确要求修改对应内容，否则不要修改、删除或覆盖以下文件：
 
-- `env/.env.dev`、`env/.env.test`、`env/.env.prod` 及其他被 Git 忽略的本地环境文件或凭据文件；不要输出、提交或复制其中的敏感值。
+- `src/main/resources/application-local.yaml`、`src/main/resources/application-local.yml` 及其他被 Git 忽略的本地环境文件或凭据文件；不要输出、提交或复制其中的敏感值。
 - `.mvn/`、`mvnw`、`mvnw.cmd`（Maven Wrapper）及 `HELP.md`。
 - `pom.xml` 中的 `<version>` 以及 Spring Boot 4 / MyBatis-Plus / Sa-Token 等核心框架版本（三者存在 Spring Boot 4 适配联动），不要借机升级无关依赖。
 - `AGENTS.md`。
@@ -68,8 +68,8 @@
 ## 常用命令和验证
 
 - 启动服务：
-  - `./mvnw spring-boot:run`：默认加载 `dev`（`env/.env.dev`），监听 `127.0.0.1:8000`，Swagger UI 地址 `http://127.0.0.1:8000/docs`。
-  - `SPRING_PROFILES_ACTIVE=prod ./mvnw spring-boot:run`（或 `env=prod ./mvnw spring-boot:run`）：指定环境启动。
+  - `./mvnw spring-boot:run`：默认加载 `dev`（自动叠加 `application-local.yaml`），监听 `127.0.0.1:8000`，Swagger UI 地址 `http://127.0.0.1:8000/docs`。
+  - `SPRING_PROFILES_ACTIVE=prod ./mvnw spring-boot:run`（或 `./mvnw spring-boot:run -Dspring-boot.run.profiles=prod`）：指定环境启动。
 - 初始化任务：
   - `./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_api"`：增量同步受控接口。
   - `./mvnw spring-boot:run -Dspring-boot.run.arguments="--init.task=sync_data"`：执行初始化 SQL 重建表并导入基础数据（破坏性，谨慎使用）。

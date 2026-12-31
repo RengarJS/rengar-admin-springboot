@@ -47,7 +47,7 @@ public class SaTokenConfigure implements WebMvcConfigurer {
     private final CurrentUserArgumentResolver currentUserArgumentResolver;
 
     /**
-     * 同步原有环境变量 TOKEN_EXPIRE_MINUTES 到 Sa-Token timeout（单位：秒）
+     * 同步 app.jwt.expire-minutes 配置到 Sa-Token timeout（单位：秒）
      */
     @PostConstruct
     public void syncSaTokenTimeout() {

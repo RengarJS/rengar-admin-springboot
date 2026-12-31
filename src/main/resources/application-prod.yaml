@@ -2,6 +2,24 @@ server:
   address: ${API_HOST:0.0.0.0}
   port: ${API_PORT:8000}
 
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_DATABASE:rengar_admin}?useUnicode=true&characterEncoding=utf-8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USERNAME:rengar_admin}
+    password: ${DB_PASSWORD:}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DB:1}
+      password: ${REDIS_PASSWORD:}
+
+app:
+  jwt:
+    secret-key: ${TOKEN_SECRET_KEY:replace_with_random_secret}
+    algorithm: ${TOKEN_ALGORITHM:HS256}
+    expire-minutes: ${TOKEN_EXPIRE_MINUTES:60}
+
 logging:
   level:
     com.rengar: INFO

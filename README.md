@@ -39,11 +39,15 @@ src/main/java/com/rengar/
 
 ### 1. 环境配置
 
-复制配置模板并填写 MySQL、Redis 及 JWT 密钥（与 `rengar-admin-fastapi` 环境变量名完全一致）：
+本项目采用 Spring Boot 标准多环境 YAML 配置（`application.yaml` + `application-{dev,test,prod}.yaml`），支持通过环境变量或启动参数覆盖配置项。
+
+本地开发（默认 `dev` 环境）推荐复制本地覆盖模板并填写本机 MySQL、Redis 及 JWT 密钥（`application-local.yaml` 已被 Git 忽略，且打包 JAR 时会自动排除）：
 
 ```bash
-cp env/.env.example env/.env.dev
+cp src/main/resources/application-local.yaml.example src/main/resources/application-local.yaml
 ```
+
+生产或测试环境（`prod` / `test`）不会加载 `application-local.yaml`，请通过系统环境变量（如 `DB_HOST`、`DB_USERNAME`、`DB_PASSWORD`、`REDIS_HOST`、`REDIS_PASSWORD`、`TOKEN_SECRET_KEY` 或 Spring 标准环境变量）、JVM 参数或外部配置文件（`--spring.config.additional-location=...`）注入真实配置。
 
 ### 2. 初始化数据库与基础数据
 
@@ -67,10 +71,10 @@ cp env/.env.example env/.env.dev
 ### 3. 启动服务
 
 ```bash
-# 默认加载 dev 环境（env/.env.dev），监听 8000 端口
+# 默认加载 dev 环境（自动叠加本地 application-local.yaml），监听 127.0.0.1:8000
 ./mvnw spring-boot:run
 
-# 指定 prod 环境
+# 指定 prod 环境（不加载 application-local.yaml，通过环境变量或外部配置注入凭据）
 SPRING_PROFILES_ACTIVE=prod ./mvnw spring-boot:run
 ```
 

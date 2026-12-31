@@ -32,6 +32,6 @@ build/
 ### VS Code ###
 .vscode/
 
-### Environment files ###
-env/.env.*
-!env/.env.example
+### Local Spring Boot config ###
+**/application-local.yaml
+**/application-local.yml
