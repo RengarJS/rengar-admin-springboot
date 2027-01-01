@@ -3,7 +3,6 @@ package com.rengar.module.auth.service;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.rengar.common.constant.AppConstants;
 import com.rengar.common.constant.StatusEnum;
 import com.rengar.common.exception.BusinessException;
 import com.rengar.common.response.ApiResponse;
@@ -29,7 +28,9 @@ import com.rengar.security.UserInfo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -39,6 +40,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserMapper userMapper;
     private final UserRoleMapper userRoleMapper;
@@ -69,9 +71,11 @@ public class AuthService {
             throw BusinessException.badRequest("用户已被禁用，无法登录");
         }
 
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
         StpUtil.login(
                 user.getId(),
-                new SaLoginParameter().setExtra(AppConstants.EXTRA_USERNAME, user.getUsername())
+                new SaLoginParameter().setToken(HexFormat.of().formatHex(bytes))
         );
         String token = StpUtil.getTokenValue();
         return ResponseUtil.success(new AuthLoginResponse(token));

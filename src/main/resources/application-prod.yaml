@@ -15,9 +15,7 @@ spring:
       password: ${REDIS_PASSWORD:}
 
 app:
-  jwt:
-    secret-key: ${TOKEN_SECRET_KEY:replace_with_random_secret}
-    algorithm: ${TOKEN_ALGORITHM:HS256}
+  token:
     expire-minutes: ${TOKEN_EXPIRE_MINUTES:60}
 
 logging:

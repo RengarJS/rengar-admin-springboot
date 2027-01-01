@@ -15,10 +15,7 @@ spring:
       password: replace_with_redis_password
 
 app:
-  jwt:
-    # 建议使用 openssl rand -hex 32 生成随机密钥
-    secret-key: replace_with_random_secret
-    algorithm: HS256
+  token:
     expire-minutes: 60
 
 # 本机部署脚本读取的服务器配置；生产服务运行时不使用这些字段

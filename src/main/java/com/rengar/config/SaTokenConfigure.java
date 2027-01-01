@@ -2,24 +2,23 @@ package com.rengar.config;
 
 import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.interceptor.SaInterceptor;
-import cn.dev33.satoken.jwt.StpLogicJwtForSimple;
 import cn.dev33.satoken.router.SaHttpMethod;
 import cn.dev33.satoken.router.SaRouter;
-import cn.dev33.satoken.stp.StpLogic;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rengar.common.constant.AppConstants;
 import com.rengar.common.constant.StatusEnum;
 import com.rengar.common.exception.BusinessException;
+import com.rengar.common.response.ResponseUtil;
 import com.rengar.module.api.entity.Api;
 import com.rengar.module.api.mapper.ApiMapper;
 import com.rengar.module.user.entity.User;
 import com.rengar.module.user.mapper.UserMapper;
 import com.rengar.security.CurrentUserArgumentResolver;
+import com.rengar.security.UserInfo;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -34,34 +33,26 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Sa-Token 1.46.0 核心配置（JWT Simple 模式 + Redis 会话持久化 + 基于 method + path 的默认拒绝 RBAC 鉴权）
+ * Sa-Token 1.46.0 核心配置（随机 Token + Redis 会话持久化 + 基于 method + path 的默认拒绝 RBAC 鉴权）
  */
 @Configuration
 @RequiredArgsConstructor
 public class SaTokenConfigure implements WebMvcConfigurer {
 
     private final SaTokenConfig saTokenConfig;
-    private final JwtProperties jwtProperties;
+    private final TokenProperties tokenProperties;
     private final UserMapper userMapper;
     private final ApiMapper apiMapper;
     private final CurrentUserArgumentResolver currentUserArgumentResolver;
 
     /**
-     * 同步 app.jwt.expire-minutes 配置到 Sa-Token timeout（单位：秒）
+     * 同步 app.token.expire-minutes 配置到 Sa-Token timeout（单位：秒）
      */
     @PostConstruct
     public void syncSaTokenTimeout() {
-        if (jwtProperties.getExpireMinutes() > 0) {
-            saTokenConfig.setTimeout(jwtProperties.getExpireMinutes() * 60L);
+        if (tokenProperties.getExpireMinutes() > 0) {
+            saTokenConfig.setTimeout(tokenProperties.getExpireMinutes() * 60L);
         }
-    }
-
-    /**
-     * 启用 Sa-Token JWT Simple 模式：令牌采用标准 JWT，登录态/注销/踢下线由 Redis 管理
-     */
-    @Bean
-    public StpLogic getStpLogicJwt() {
-        return new StpLogicJwtForSimple();
     }
 
     @Override
@@ -77,6 +68,10 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                     }
 
                     // 1. 校验登录态
+                    String token = StpUtil.getTokenValue();
+                    if (token == null || !token.matches("[0-9a-f]{64}")) {
+                        throw BusinessException.unauthorized(ResponseUtil.UNAUTH_MESSAGE);
+                    }
                     StpUtil.checkLogin();
 
                     // 2. 校验用户存在且未被禁用
@@ -86,6 +81,11 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                         StpUtil.logout(userId);
                         throw BusinessException.unauthorized("无效的认证凭证");
                     }
+
+                    RequestContextHolder.currentRequestAttributes().setAttribute(
+                            UserInfo.class.getName(), new UserInfo(userId, user.getUsername(), token),
+                            ServletRequestAttributes.SCOPE_REQUEST
+                    );
 
                     // 3. 除 /auth/** 与 /captcha/** 外，其余业务路由均校验接口访问权（未入 apis 表默认拒绝 403）
                     SaRouter.match("/**")

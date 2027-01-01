@@ -10,7 +10,6 @@ public final class AppConstants {
 
     public static final int ADMIN_ROLE_ID = 1;
     public static final String ADMIN_ROLE_CODE = "admin";
-    public static final String EXTRA_USERNAME = "username";
 
     // Redis key 前缀
     public static final String REDIS_CAPTCHA_PREFIX = "captcha:";

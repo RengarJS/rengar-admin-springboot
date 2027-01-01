@@ -2,12 +2,12 @@
 
 ## 项目概况
 
-- 本项目是 Rengar Admin 的 Java / Spring Boot 后端实现，基于 **Java 21**、**Spring Boot 4.2.1**（Web MVC / Validation / Data Redis）、**MyBatis-Plus 3.5.19**（`mybatis-plus-spring-boot4-starter`）、**MySQL 8**、**Redis**（Lettuce / `StringRedisTemplate`）、**Sa-Token 1.46.0**（`sa-token-spring-boot4-starter` + `sa-token-redis-template` + `sa-token-jwt`）与 **Springdoc OpenAPI 3** 构建。
+- 本项目是 Rengar Admin 的 Java / Spring Boot 后端实现，基于 **Java 21**、**Spring Boot 4.2.1**（Web MVC / Validation / Data Redis）、**MyBatis-Plus 3.5.19**（`mybatis-plus-spring-boot4-starter`）、**MySQL 8**、**Redis**（Lettuce / `StringRedisTemplate`）、**Sa-Token 1.46.0**（`sa-token-spring-boot4-starter` + `sa-token-redis-template`）与 **Springdoc OpenAPI 3** 构建。
 - 目标是与 `rengar-admin-fastapi` 保持 **1:1 接口与数据契约一致**：全部 35 个接口的路径、请求/响应字段、业务码、HTTP 状态码、MySQL 表结构与权限控制必须严格对齐，可无缝对接同一份 MySQL 数据库与前端项目。
 - 使用 Maven Wrapper（`./mvnw`）构建与测试，使用 Lombok 减少样板代码。
 - 目录结构（根包 `com.rengar`）：
   - `common/`：常量与枚举（`constant/`）、通用分页/主键 DTO（`dto/`）、实体基类（`entity/BaseEntity`）、业务异常与全局异常处理（`exception/`）、统一响应（`response/`）和工具类（`util/`）。
-  - `config/`：CORS、JWT 属性、MyBatis-Plus、OpenAPI、Redis 启动检查与 Sa-Token 配置。
+  - `config/`：CORS、Token 属性、MyBatis-Plus、OpenAPI、Redis 启动检查与 Sa-Token 配置。
   - `security/`：Sa-Token 权限数据源（`StpInterfaceImpl`）、`@CurrentUser` 注解与参数解析器（`CurrentUserArgumentResolver`）及 `UserInfo`。
   - `init/`：命令行初始化任务（`InitTaskRunner`、`DataSyncService`、`ApiSyncService`、`UserSyncService`）。
   - `module/`：按业务领域划分的 `auth`、`captcha`、`user`、`role`、`menu`、`api` 六个模块，每模块包含 `controller/`、`service/`、`dto/`、`entity/`、`mapper/`。
@@ -36,7 +36,7 @@
 
 ## 认证、RBAC 与 Sa-Token 约定
 
-- **Sa-Token 模式**：启用 `StpLogicJwtForSimple`（JWT Simple 模式），通过 `Authorization: Bearer <token>` 传递令牌，登录态、注销与踢下线由 Redis 持久化管理；`sa-token.jwt-secret-key` 复用 `app.jwt.secret-key`，`app.jwt.expire-minutes` 在 `SaTokenConfigure` 启动时同步为 Sa-Token `timeout`。
+- **Sa-Token 模式**：使用随机 Token，通过 `Authorization: Bearer <token>` 传递令牌，登录态、注销与踢下线由 Redis 持久化管理；`app.token.expire-minutes` 在 `SaTokenConfigure` 启动时同步为 Sa-Token `timeout`。
 - **拦截与默认拒绝 RBAC**：
   - `SaTokenConfigure` 拦截 `com.rengar.module` 下的业务 Controller，自动放行 `OPTIONS` 预检以及 Swagger / OpenAPI / Spring 内置端点。
   - 公开接口（`/auth/login` 与 `/captcha/**`）须标注 `@SaIgnore`；仅需登录校验的接口限于 `/auth/**` 与 `/captcha/**`，通过 `@CurrentUser UserInfo` 注入当前用户。

@@ -29,6 +29,6 @@ public class OpenApiConfig {
                                 .name("Authorization")
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
-                                .bearerFormat("JWT")));
+                                .bearerFormat("Token")));
     }
 }

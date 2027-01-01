@@ -47,7 +47,7 @@ springdoc:
   api-docs:
     path: /v3/api-docs
 
-# Sa-Token 配置（使用 Authorization: Bearer <JWT> 头，与现有前端及 FastAPI 保持 1:1 兼容）
+# Sa-Token 配置（使用 Authorization: Bearer <token> 头，与现有前端及 FastAPI 保持 1:1 兼容）
 sa-token:
   token-name: Authorization
   token-prefix: Bearer
@@ -60,10 +60,7 @@ sa-token:
   is-read-header: true
   is-log: false
   is-print: false
-  jwt-secret-key: ${app.jwt.secret-key}
 
 app:
-  jwt:
-    secret-key: ${TOKEN_SECRET_KEY:replace_with_random_secret}
-    algorithm: ${TOKEN_ALGORITHM:HS256}
+  token:
     expire-minutes: ${TOKEN_EXPIRE_MINUTES:60}

@@ -1,6 +1,6 @@
 # Rengar Admin Spring Boot 后台管理系统
 
-基于 **Spring Boot 4 + MySQL 8 + Redis + MyBatis-Plus** 构建的现代化后台管理服务，1:1 还原 `rengar-admin-fastapi`，所有接口路径、请求/响应参数、状态码、JWT/Redis 缓存策略、MySQL 表结构与权限控制完全一致。
+基于 **Spring Boot 4 + MySQL 8 + Redis + MyBatis-Plus** 构建的现代化后台管理服务，1:1 还原 `rengar-admin-fastapi`，所有接口路径、请求/响应参数、状态码、MySQL 表结构与权限控制完全一致。
 
 ## 技术栈
 
@@ -8,7 +8,7 @@
 - **框架**: Spring Boot 4.2.1 (Web MVC / Validation / Data Redis)
 - **持久层**: MyBatis-Plus 3.5.19 + MySQL 8
 - **缓存**: Redis (StringRedisTemplate / Lettuce)
-- **鉴权**: Sa-Token 1.46.0（Spring Boot 4 Starter + Redis Template + JWT Simple 模式）+ Spring Security Crypto (BCrypt `$2b$`)
+- **鉴权**: Sa-Token 1.46.0（Spring Boot 4 Starter + Redis Template + 随机 Token）+ Spring Security Crypto (BCrypt `$2b$`)
 - **文档**: Springdoc OpenAPI 3 (Swagger UI `/docs`)
 
 ## 目录结构
@@ -23,7 +23,7 @@ src/main/java/com/rengar/
 │   ├── exception/       # BusinessException、GlobalExceptionHandler
 │   ├── response/        # ApiResponse、ResponseUtil
 │   └── util/            # CaptchaImageUtil、PageUtil、PasswordUtil
-├── config/              # CORS、JWT、MyBatis-Plus、OpenAPI、Redis 检查、Sa-Token 配置
+├── config/              # CORS、Token、MyBatis-Plus、OpenAPI、Redis 检查、Sa-Token 配置
 ├── init/                # sync_data、sync_api 与 sync_user 初始化任务
 ├── security/            # Sa-Token StpInterfaceImpl、@CurrentUser 与参数解析器
 └── module/
@@ -41,13 +41,13 @@ src/main/java/com/rengar/
 
 本项目采用 Spring Boot 标准多环境 YAML 配置（`application.yaml` + `application-{dev,test,prod}.yaml`），支持通过环境变量或启动参数覆盖配置项。
 
-本地开发（默认 `dev` 环境）推荐复制本地覆盖模板并填写本机 MySQL、Redis 及 JWT 密钥（`application-local.yaml` 已被 Git 忽略，且打包 JAR 时会自动排除）：
+本地开发（默认 `dev` 环境）推荐复制本地覆盖模板并填写本机 MySQL 和 Redis 配置（`application-local.yaml` 已被 Git 忽略，且打包 JAR 时会自动排除）：
 
 ```bash
 cp src/main/resources/application-local.yaml.example src/main/resources/application-local.yaml
 ```
 
-生产或测试环境（`prod` / `test`）不会加载 `application-local.yaml`，请通过系统环境变量（如 `DB_HOST`、`DB_USERNAME`、`DB_PASSWORD`、`REDIS_HOST`、`REDIS_PASSWORD`、`TOKEN_SECRET_KEY` 或 Spring 标准环境变量）、JVM 参数或外部配置文件（`--spring.config.additional-location=...`）注入真实配置。
+生产或测试环境（`prod` / `test`）不会加载 `application-local.yaml`，请通过系统环境变量（如 `DB_HOST`、`DB_USERNAME`、`DB_PASSWORD`、`REDIS_HOST`、`REDIS_PASSWORD` 或 Spring 标准环境变量）、JVM 参数或外部配置文件（`--spring.config.additional-location=...`）注入真实配置。
 
 ### 2. 初始化数据库与基础数据
 
@@ -93,6 +93,6 @@ SPRING_PROFILES_ACTIVE=prod ./mvnw spring-boot:run
 
 2. **直接传参**：`./deploy/deploy.sh root@服务器地址 22 1.0.0`，最后一个参数为镜像标签。
 
-服务器需要 Docker、Bash、flock、curl 和 Python 3。预先配置 `/opt/rengar-admin-springboot/env/.env.prod`（权限 600），填写 DB_HOST、DB_PORT、DB_DATABASE、DB_USERNAME、DB_PASSWORD、REDIS_HOST、REDIS_PORT、REDIS_DB、REDIS_PASSWORD、TOKEN_SECRET_KEY、TOKEN_ALGORITHM、TOKEN_EXPIRE_MINUTES。使用 shared-services 网络中的 mysql8 和 redis。脚本不上传本地凭据，不运行初始化或迁移。
+服务器需要 Docker、Bash、flock、curl 和 Python 3。预先配置 `/opt/rengar-admin-springboot/env/.env.prod`（权限 600），填写 DB_HOST、DB_PORT、DB_DATABASE、DB_USERNAME、DB_PASSWORD、REDIS_HOST、REDIS_PORT、REDIS_DB、REDIS_PASSWORD、TOKEN_EXPIRE_MINUTES。使用 shared-services 网络中的 mysql8 和 redis。脚本不上传本地凭据，不运行初始化或迁移。
 
 部署会替换当前对外服务的后端。脚本先在临时回环端口检查验证码接口，再接管 `127.0.0.1:8000`，切换可能短暂中断。正式端口或 `https://rengar-admin-api.rengarjs.cn` 检查失败时恢复原服务。跨框架切换保留已停止的旧容器。

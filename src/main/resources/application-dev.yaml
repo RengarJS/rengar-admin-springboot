@@ -5,7 +5,7 @@ server:
 spring:
   config:
     import:
-      # 自动加载本地覆盖配置（Git 忽略且不打入最终 JAR），用于存放本机数据库、Redis、JWT 密钥等敏感配置
+      # 自动加载本地覆盖配置（Git 忽略且不打入最终 JAR），用于存放本机数据库、Redis等敏感配置
       - optional:classpath:application-local.yaml
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_DATABASE:rengar_admin}?useUnicode=true&characterEncoding=utf-8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false
@@ -19,9 +19,7 @@ spring:
       password: ${REDIS_PASSWORD:}
 
 app:
-  jwt:
-    secret-key: ${TOKEN_SECRET_KEY:replace_with_random_secret}
-    algorithm: ${TOKEN_ALGORITHM:HS256}
+  token:
     expire-minutes: ${TOKEN_EXPIRE_MINUTES:60}
 
 logging:
